@@ -26,6 +26,9 @@ interface CustomerAttributes {
   addressNorm: string | null;
   duplicateAuthorizedById: string | null;
   duplicateAuthorizedAt: Date | null;
+  // N° anterior si se renumeró al cambiar de vendedor.
+  previousCustomerNumber: number | null;
+  renumberedAt: Date | null;
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -50,6 +53,8 @@ export type CustomerCreationAttributes = Optional<
   | 'addressNorm'
   | 'duplicateAuthorizedById'
   | 'duplicateAuthorizedAt'
+  | 'previousCustomerNumber'
+  | 'renumberedAt'
 >;
 
 // Maestro único de clientes de la distribuidora (no confundir con
@@ -79,6 +84,8 @@ export class Customer
   declare addressNorm: string | null;
   declare duplicateAuthorizedById: string | null;
   declare duplicateAuthorizedAt: Date | null;
+  declare previousCustomerNumber: number | null;
+  declare renumberedAt: Date | null;
   declare createdAt: Date;
   declare updatedAt: Date;
 }
@@ -109,6 +116,8 @@ Customer.init(
     addressNorm: { type: DataTypes.STRING(300), allowNull: true },
     duplicateAuthorizedById: { type: DataTypes.UUID, allowNull: true },
     duplicateAuthorizedAt: { type: DataTypes.DATE, allowNull: true },
+    previousCustomerNumber: { type: DataTypes.INTEGER, allowNull: true },
+    renumberedAt: { type: DataTypes.DATE, allowNull: true },
   },
   {
     sequelize,
