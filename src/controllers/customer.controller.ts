@@ -10,7 +10,7 @@ const rangeService = new CustomerNumberRangeService();
 export class CustomerController {
   async getAll(req: Request, res: Response) {
     const pagination = getPagination(req);
-    const { search, priceList, sellerId, isActive } = req.query as Record<
+    const { search, priceList, sellerId, zoneId, barrioId, isActive } = req.query as Record<
       string,
       string | undefined
     >;
@@ -19,6 +19,8 @@ export class CustomerController {
         search: search || undefined,
         priceList: priceList as PriceList | undefined,
         sellerId,
+        zoneId,
+        barrioId,
         isActive: isActive === 'true' ? true : isActive === 'false' ? false : undefined,
       },
       pagination

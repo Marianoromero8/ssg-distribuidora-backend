@@ -15,6 +15,8 @@ interface CustomerAttributes {
   priceList: PriceList;
   creditLimit: number | null;
   sellerId: string | null;
+  // Barrio (spec 4.1); la zona se deduce del barrio. Obligatorio en altas nuevas.
+  barrioId: string | null;
   notes: string | null;
   isActive: boolean;
   // Versiones normalizadas (solo dígitos / minúsculas / sin signos) usadas por
@@ -44,6 +46,7 @@ export type CustomerCreationAttributes = Optional<
   | 'address'
   | 'creditLimit'
   | 'sellerId'
+  | 'barrioId'
   | 'notes'
   | 'isActive'
   | 'cuitNorm'
@@ -75,6 +78,7 @@ export class Customer
   declare priceList: PriceList;
   declare creditLimit: number | null;
   declare sellerId: string | null;
+  declare barrioId: string | null;
   declare notes: string | null;
   declare isActive: boolean;
   declare cuitNorm: string | null;
@@ -107,6 +111,7 @@ Customer.init(
     priceList: { type: DataTypes.ENUM(...Object.values(PriceList)), allowNull: false },
     creditLimit: { type: DataTypes.DECIMAL(12, 2), allowNull: true },
     sellerId: { type: DataTypes.UUID, allowNull: true },
+    barrioId: { type: DataTypes.UUID, allowNull: true },
     notes: { type: DataTypes.TEXT, allowNull: true },
     isActive: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
     cuitNorm: { type: DataTypes.STRING(20), allowNull: true },
@@ -132,6 +137,7 @@ Customer.init(
       { name: 'customers_dni_norm_unique', unique: true, fields: ['dni_norm'] },
       { name: 'customers_phone_norm_idx', fields: ['phone_norm'] },
       { name: 'customers_email_norm_idx', fields: ['email_norm'] },
+      { name: 'customers_barrio_id_idx', fields: ['barrio_id'] },
       { name: 'customers_address_norm_idx', fields: ['address_norm'] },
     ],
   }

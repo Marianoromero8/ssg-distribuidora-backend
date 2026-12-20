@@ -23,7 +23,12 @@ export class UserScheduleService {
     const zone = await zoneRepo.findById(data.zoneId);
     if (!zone) throw new NotFoundError('Zone');
 
-    const duplicate = await repo.findDuplicate(userId, data.zoneId, data.dayOfWeek);
+    const duplicate = await repo.findDuplicate(
+      userId,
+      data.zoneId,
+      data.dayOfWeek,
+      data.assignmentType
+    );
     if (duplicate) throw new AppError('Schedule entry already exists for this day and zone', 409);
 
     return repo.create(userId, data);
