@@ -6,10 +6,14 @@ import { NotFoundError } from '../shared/errors/NotFoundError';
 import { PaginationOptions, buildPaginatedResponse } from '../shared/utils/pagination';
 import { uploadToCloudinary } from '../middlewares/upload';
 import { Product } from '../models/product.model';
+import { sequelize } from '../config/database';
+import { StockService } from './stock.service';
+import { StockMovementType } from '../shared/types/enums';
 
 const repo = new ProductRepository();
 const brandRepo = new BrandRepository();
 const categoryRepo = new CategoryRepository();
+const stockService = new StockService();
 
 export class ProductService {
   async getAll(
@@ -45,15 +49,30 @@ export class ProductService {
     return product;
   }
 
-  async create(data: CreateProductDto) {
+  async create(data: CreateProductDto, userId?: string) {
     const brand = await brandRepo.findById(data.brandId);
     if (!brand) throw new NotFoundError('Brand');
     const category = await categoryRepo.findById(data.categoryId);
     if (!category) throw new NotFoundError('Category');
-    return repo.create(data);
+
+    // El stock inicial entra por el registro de stock (movimiento INITIAL), no
+    // escrito directo, para que quede auditado como cualquier otro cambio.
+    const { stock = 0, ...rest } = data;
+    const productId = await sequelize.transaction(async (t) => {
+      const product = await repo.create({ ...rest, stock: 0 }, t);
+      if (stock > 0) {
+        await stockService.applyMovements(
+          [{ productId: product.id, quantity: stock }],
+          { type: StockMovementType.INITIAL, userId },
+          t
+        );
+      }
+      return product.id;
+    });
+    return Product.findByPk(productId);
   }
 
-  async update(id: string, data: UpdateProductDto) {
+  async update(id: string, data: UpdateProductDto, userId?: string) {
     const product = await repo.findById(id);
     if (!product) throw new NotFoundError('Product');
     if (data.brandId) {
@@ -64,7 +83,24 @@ export class ProductService {
       const category = await categoryRepo.findById(data.categoryId);
       if (!category) throw new NotFoundError('Category');
     }
-    await repo.update(id, data);
+    // Un cambio de stock desde el formulario del producto se registra como
+    // ajuste manual (si el valor no cambió, no se genera movimiento).
+    const { stock, ...rest } = data;
+    await sequelize.transaction(async (t) => {
+      await repo.update(id, rest, t);
+      if (stock !== undefined) {
+        await stockService.setStock(
+          id,
+          stock,
+          {
+            type: StockMovementType.MANUAL_ADJUSTMENT,
+            note: 'Edición manual desde el producto',
+            userId,
+          },
+          t
+        );
+      }
+    });
     return repo.findById(id);
   }
 

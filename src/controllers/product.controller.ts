@@ -37,12 +37,12 @@ export class ProductController {
   }
 
   async create(req: Request, res: Response) {
-    const product = await service.create(req.body);
+    const product = await service.create(req.body, req.user?.id);
     res.status(201).json({ status: 'success', data: product });
   }
 
   async update(req: Request, res: Response) {
-    const product = await service.update(req.params.id, req.body);
+    const product = await service.update(req.params.id, req.body, req.user?.id);
     res.json({ status: 'success', data: product });
   }
 

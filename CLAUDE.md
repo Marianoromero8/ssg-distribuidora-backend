@@ -89,6 +89,16 @@ All errors extend `AppError` (in `src/shared/errors/`). Throw them from services
 
 All entities use UUID primary keys and soft-delete via `isActive` boolean.
 
+## Stock
+
+`products.stock` is the single stock of the business (distribuidora + future channels). **Never write it directly** — every change goes through `StockService` (`src/services/stock.service.ts`):
+- `applyMovements(lines, ctx, t?)` — signed quantities (negative = discount). Locks rows with `SELECT ... FOR UPDATE` ordered by id (prevents deadlocks), rejects with 409 if any line would go negative (no line is applied), and writes one `stock_movements` row per product (immutable audit ledger).
+- `setStock(productId, newStock, ctx, t?)` — absolute value (inventory count); no movement if unchanged.
+- Pass the caller's transaction `t` so an order and its stock movements commit/roll back together.
+- Endpoints (ADMIN-only): `GET /api/v1/stock/movements`, `POST /api/v1/stock/shrinkage`, `POST /api/v1/stock/adjustments`.
+
+Punto Fiesta still uses its own `pf_products.stock` (legacy, separate locking in `pfOrder.repository.ts`) until it is linked to `products`.
+
 ## Validation
 
 Use `validate(zodSchema)` middleware in routes. Schemas live in `*.types.ts` and wrap `{ body, params, query }`. Example:
