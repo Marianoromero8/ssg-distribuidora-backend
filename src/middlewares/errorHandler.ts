@@ -13,6 +13,7 @@ export function errorHandler(
       status: 'error',
       statusCode: err.statusCode,
       message: err.message,
+      ...(err.details !== undefined ? { details: err.details } : {}),
     });
     return;
   }

@@ -4,6 +4,8 @@ import { Product } from '../models/product.model';
 import { Promotion } from '../models/promotion.model';
 import { User } from '../models/user.model';
 import { Zone } from '../models/zone.model';
+import { Customer } from '../models/customer.model';
+import { CustomerNumberRange } from '../models/customerNumberRange.model';
 import { UserSchedule } from '../models/userSchedule.model';
 import { PFOrder } from '../models/pfOrder.model';
 import { PFOrderItem } from '../models/pfOrderItem.model';
@@ -36,6 +38,18 @@ export function registerAssociations(): void {
   // Zone → UserSchedule
   Zone.hasMany(UserSchedule, { foreignKey: 'zoneId', as: 'schedules' });
   UserSchedule.belongsTo(Zone, { foreignKey: 'zoneId', as: 'zone' });
+
+  // Customer → User (vendedor habitual / ADMIN que autorizó un duplicado).
+  // constraints: false — no impedir el borrado de un usuario.
+  Customer.belongsTo(User, { foreignKey: 'sellerId', as: 'seller', constraints: false });
+  Customer.belongsTo(User, {
+    foreignKey: 'duplicateAuthorizedById',
+    as: 'duplicateAuthorizedBy',
+    constraints: false,
+  });
+
+  // CustomerNumberRange → User (vendedor dueño del rango)
+  CustomerNumberRange.belongsTo(User, { foreignKey: 'sellerId', as: 'seller', constraints: false });
 
   // PFCategory → PFProduct
   PFCategory.hasMany(PFProduct, { foreignKey: 'categoryId', as: 'products' });

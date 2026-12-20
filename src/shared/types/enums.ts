@@ -4,6 +4,12 @@ export enum Role {
   CLIENT = 'CLIENT',
 }
 
+// Lista de precios asignada a cada cliente según su rubro.
+export enum PriceList {
+  GASTRONOMICOS = 'GASTRONOMICOS', // bares, restaurantes, rotiserías, hamburgueserías
+  MERCADOS = 'MERCADOS', // despensas, autoservicios, kioscos, almacenes
+}
+
 export enum DocumentType {
   DNI = 'DNI',
   CUIT = 'CUIT',
