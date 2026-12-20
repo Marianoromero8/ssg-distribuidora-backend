@@ -1,17 +1,21 @@
 import { DataTypes, Model, Optional } from 'sequelize';
 import { sequelize } from '../config/database';
-import { DayOfWeek } from '../shared/types/enums';
+import { DayOfWeek, ScheduleRole } from '../shared/types/enums';
 
 interface UserScheduleAttributes {
   id: string;
   userId: string;
   zoneId: string;
   dayOfWeek: DayOfWeek;
+  assignmentType: ScheduleRole;
   createdAt?: Date;
   updatedAt?: Date;
 }
 
-interface UserScheduleCreationAttributes extends Optional<UserScheduleAttributes, 'id'> {}
+interface UserScheduleCreationAttributes extends Optional<
+  UserScheduleAttributes,
+  'id' | 'assignmentType'
+> {}
 
 export class UserSchedule
   extends Model<UserScheduleAttributes, UserScheduleCreationAttributes>
@@ -21,6 +25,7 @@ export class UserSchedule
   declare userId: string;
   declare zoneId: string;
   declare dayOfWeek: DayOfWeek;
+  declare assignmentType: ScheduleRole;
   declare createdAt: Date;
   declare updatedAt: Date;
 }
@@ -43,6 +48,12 @@ UserSchedule.init(
     dayOfWeek: {
       type: DataTypes.ENUM(...Object.values(DayOfWeek)),
       allowNull: false,
+    },
+    // Vendedor (preventa) o repartidor (entrega). Las filas previas quedan como vendedor.
+    assignmentType: {
+      type: DataTypes.ENUM(...Object.values(ScheduleRole)),
+      allowNull: false,
+      defaultValue: ScheduleRole.SELLER,
     },
   },
   {

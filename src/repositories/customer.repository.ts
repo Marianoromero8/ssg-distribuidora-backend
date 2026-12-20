@@ -1,7 +1,9 @@
 import { Op, Transaction, WhereOptions } from 'sequelize';
 import { sequelize } from '../config/database';
+import { Barrio } from '../models/barrio.model';
 import { Customer, CustomerCreationAttributes } from '../models/customer.model';
 import { User } from '../models/user.model';
+import { Zone } from '../models/zone.model';
 import { PriceList } from '../shared/types/enums';
 import { PaginationOptions } from '../shared/utils/pagination';
 
@@ -9,7 +11,14 @@ import { PaginationOptions } from '../shared/utils/pagination';
 const PUBLIC_ATTRIBUTES = {
   exclude: ['cuitNorm', 'dniNorm', 'phoneNorm', 'emailNorm', 'addressNorm'],
 };
+const BARRIO_INCLUDE = {
+  model: Barrio,
+  as: 'barrio',
+  attributes: ['id', 'name', 'zoneId'],
+  include: [{ model: Zone, as: 'zone', attributes: ['id', 'zoneName'] }],
+};
 const INCLUDE = [
+  BARRIO_INCLUDE,
   { model: User, as: 'seller', attributes: ['id', 'name', 'lastname'] },
   { model: User, as: 'duplicateAuthorizedBy', attributes: ['id', 'name', 'lastname'] },
 ];
@@ -18,6 +27,8 @@ export interface CustomerFilters {
   search?: string;
   priceList?: PriceList;
   sellerId?: string;
+  zoneId?: string;
+  barrioId?: string;
   isActive?: boolean;
 }
 
@@ -82,6 +93,7 @@ export class CustomerRepository {
     const where: WhereOptions = {};
     if (filters.priceList) Object.assign(where, { priceList: filters.priceList });
     if (filters.sellerId) Object.assign(where, { sellerId: filters.sellerId });
+    if (filters.barrioId) Object.assign(where, { barrioId: filters.barrioId });
     if (filters.isActive !== undefined) Object.assign(where, { isActive: filters.isActive });
     if (filters.search) {
       const q = filters.search.trim();
@@ -102,7 +114,12 @@ export class CustomerRepository {
     return Customer.findAndCountAll({
       where,
       attributes: PUBLIC_ATTRIBUTES,
-      include: INCLUDE,
+      // Filtro por zona: solo clientes cuyo barrio pertenece a esa zona.
+      include: filters.zoneId
+        ? INCLUDE.map((i) =>
+            i === BARRIO_INCLUDE ? { ...i, where: { zoneId: filters.zoneId }, required: true } : i
+          )
+        : INCLUDE,
       order: [['customerNumber', 'ASC']],
       limit: pagination.limit,
       offset: pagination.offset,
@@ -149,6 +166,10 @@ export class CustomerRepository {
 
   create(data: CustomerCreationAttributes, t?: Transaction) {
     return Customer.create(data, { transaction: t });
+  }
+
+  countByBarrio(barrioId: string) {
+    return Customer.count({ where: { barrioId } });
   }
 
   update(id: string, data: Partial<CustomerCreationAttributes>, t?: Transaction) {

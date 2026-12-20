@@ -6,6 +6,7 @@ import {
   CustomerRepository,
   NormalizedKeys,
 } from '../repositories/customer.repository';
+import { BarrioRepository } from '../repositories/barrio.repository';
 import { CustomerNumberRangeRepository } from '../repositories/customerNumberRange.repository';
 import { UserRepository } from '../repositories/user.repository';
 import { AppError } from '../shared/errors/AppError';
@@ -26,6 +27,7 @@ import { CreateCustomerDto, UpdateCustomerDto } from '../types/customer.types';
 const repo = new CustomerRepository();
 const rangeRepo = new CustomerNumberRangeRepository();
 const userRepo = new UserRepository();
+const barrioRepo = new BarrioRepository();
 
 export interface Actor {
   id: string;
@@ -108,6 +110,7 @@ export class CustomerService {
       throw new ForbiddenError('Solo un ADMIN puede elegir el N° de cliente a mano');
     }
     if (data.sellerId) await this.assertSeller(data.sellerId);
+    await this.assertBarrio(data.barrioId);
 
     const keys = buildKeys(data);
     const forced = await this.checkDuplicates(keys, actor, data.force === true);
@@ -144,6 +147,7 @@ export class CustomerService {
     const current = await repo.findRawById(id);
     if (!current) throw new NotFoundError('Cliente');
     if (data.sellerId) await this.assertSeller(data.sellerId);
+    if (data.barrioId && data.barrioId !== current.barrioId) await this.assertBarrio(data.barrioId);
 
     const merged = {
       cuit: data.cuit !== undefined ? data.cuit : current.cuit,
@@ -314,6 +318,11 @@ export class CustomerService {
         : !(await rangeRepo.findAll(t)).some(inRange);
     if (fits) return null;
     return this.assignNumber(sellerId, undefined, t);
+  }
+
+  private async assertBarrio(barrioId: string) {
+    const barrio = await barrioRepo.findById(barrioId);
+    if (!barrio || !barrio.isActive) throw new NotFoundError('Barrio');
   }
 
   private async assertSeller(sellerId: string) {

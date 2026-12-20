@@ -61,3 +61,9 @@ export enum StockMovementType {
   SALE_CANCEL = 'SALE_CANCEL', // pedido cancelado/rechazado: vuelve el stock
   RETURN = 'RETURN', // devolución / nota de crédito
 }
+
+// Función de una persona en la grilla semanal de zonas.
+export enum ScheduleRole {
+  SELLER = 'SELLER', // vendedor / preventa
+  DRIVER = 'DRIVER', // repartidor / entrega
+}

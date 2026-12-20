@@ -4,6 +4,7 @@ import { Product } from '../models/product.model';
 import { Promotion } from '../models/promotion.model';
 import { User } from '../models/user.model';
 import { Zone } from '../models/zone.model';
+import { Barrio } from '../models/barrio.model';
 import { Customer } from '../models/customer.model';
 import { CustomerNumberRange } from '../models/customerNumberRange.model';
 import { UserSchedule } from '../models/userSchedule.model';
@@ -38,6 +39,13 @@ export function registerAssociations(): void {
   // Zone → UserSchedule
   Zone.hasMany(UserSchedule, { foreignKey: 'zoneId', as: 'schedules' });
   UserSchedule.belongsTo(Zone, { foreignKey: 'zoneId', as: 'zone' });
+
+  // Zone → Barrio → Customer (jerarquía territorial). constraints: false —
+  // los borrados se controlan en los servicios con mensajes claros.
+  Zone.hasMany(Barrio, { foreignKey: 'zoneId', as: 'barrios', constraints: false });
+  Barrio.belongsTo(Zone, { foreignKey: 'zoneId', as: 'zone', constraints: false });
+  Barrio.hasMany(Customer, { foreignKey: 'barrioId', as: 'customers', constraints: false });
+  Customer.belongsTo(Barrio, { foreignKey: 'barrioId', as: 'barrio', constraints: false });
 
   // Customer → User (vendedor habitual / ADMIN que autorizó un duplicado).
   // constraints: false — no impedir el borrado de un usuario.

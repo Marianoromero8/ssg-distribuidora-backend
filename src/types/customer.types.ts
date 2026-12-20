@@ -53,6 +53,8 @@ export const createCustomerSchema = z.object({
   body: z
     .object({
       ...customerFields,
+      // Spec 6.1: el barrio es obligatorio para dar de alta un cliente.
+      barrioId: z.string({ required_error: 'Elegí el barrio del cliente' }).uuid(),
       // Solo ADMIN: cargar el N° de cliente a mano (ej. al migrar clientes existentes).
       customerNumber: z.number().int().positive().max(999_999_999).optional(),
     })
@@ -76,6 +78,8 @@ export const updateCustomerSchema = z.object({
       priceList: customerFields.priceList.optional(),
       creditLimit: customerFields.creditLimit,
       sellerId: customerFields.sellerId,
+      // Se puede cambiar, no quitar.
+      barrioId: z.string().uuid().optional(),
       notes: customerFields.notes,
       isActive: z.boolean().optional(),
       force: customerFields.force,
@@ -89,6 +93,8 @@ export const getCustomersQuerySchema = z.object({
       search: z.string().trim().max(100).optional(),
       priceList: z.nativeEnum(PriceList).optional(),
       sellerId: z.string().uuid().optional(),
+      zoneId: z.string().uuid().optional(),
+      barrioId: z.string().uuid().optional(),
       isActive: z.enum(['true', 'false']).optional(),
     })
     .passthrough(),
