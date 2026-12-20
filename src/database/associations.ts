@@ -10,6 +10,7 @@ import { PFOrderItem } from '../models/pfOrderItem.model';
 import { PFCategory } from '../models/pfCategory.model';
 import { PFProduct } from '../models/pfProduct.model';
 import { PFCustomer } from '../models/pfCustomer.model';
+import { StockMovement } from '../models/stockMovement.model';
 
 export function registerAssociations(): void {
   // Brand → Product
@@ -51,4 +52,14 @@ export function registerAssociations(): void {
   // PFOrderItem → PFProduct (constraints: false — FK is managed manually in DB)
   PFOrderItem.belongsTo(PFProduct, { foreignKey: 'productId', as: 'product', constraints: false });
   PFProduct.hasMany(PFOrderItem, { foreignKey: 'productId', as: 'orderItems', constraints: false });
+
+  // Product / User → StockMovement (constraints: false — el registro es histórico
+  // y no debe impedir el borrado definitivo de un producto o usuario)
+  Product.hasMany(StockMovement, {
+    foreignKey: 'productId',
+    as: 'stockMovements',
+    constraints: false,
+  });
+  StockMovement.belongsTo(Product, { foreignKey: 'productId', as: 'product', constraints: false });
+  StockMovement.belongsTo(User, { foreignKey: 'userId', as: 'user', constraints: false });
 }

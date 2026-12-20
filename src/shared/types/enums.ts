@@ -43,3 +43,15 @@ export enum DayOfWeek {
   SATURDAY = 'SATURDAY',
   SUNDAY = 'SUNDAY',
 }
+
+// Tipos de movimiento del registro de stock (stock_movements). Cada cambio de
+// products.stock queda asentado con uno de estos tipos.
+export enum StockMovementType {
+  INITIAL = 'INITIAL', // stock cargado al dar de alta el producto
+  MANUAL_ADJUSTMENT = 'MANUAL_ADJUSTMENT', // corrección / recuento de inventario
+  SHRINKAGE = 'SHRINKAGE', // merma o rotura (no es venta ni deuda de cliente)
+  SUPPLIER_INTAKE = 'SUPPLIER_INTAKE', // ingreso de mercadería de proveedor
+  SALE = 'SALE', // venta (pedido de vendedor, oficina o Punto Fiesta)
+  SALE_CANCEL = 'SALE_CANCEL', // pedido cancelado/rechazado: vuelve el stock
+  RETURN = 'RETURN', // devolución / nota de crédito
+}

@@ -1,4 +1,4 @@
-import { WhereOptions } from 'sequelize';
+import { Transaction, WhereOptions } from 'sequelize';
 import { Product } from '../models/product.model';
 import { Brand } from '../models/brand.model';
 import { Category } from '../models/category.model';
@@ -56,12 +56,12 @@ export class ProductRepository {
     return Product.findByPk(id, { include: ASSOCIATIONS });
   }
 
-  create(data: CreateProductDto) {
-    return Product.create(data);
+  create(data: CreateProductDto, t?: Transaction) {
+    return Product.create(data, { transaction: t });
   }
 
-  update(id: string, data: UpdateProductDto) {
-    return Product.update(data, { where: { id } });
+  update(id: string, data: UpdateProductDto, t?: Transaction) {
+    return Product.update(data, { where: { id }, transaction: t });
   }
 
   softDelete(id: string) {
