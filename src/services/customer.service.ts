@@ -172,15 +172,36 @@ export class CustomerService {
 
     const fields = { ...data };
     delete fields.force;
+    const sellerChanged = data.sellerId !== undefined && data.sellerId !== current.sellerId;
     try {
-      await repo.update(id, {
-        ...fields,
-        cuitNorm: keys.cuitNorm,
-        dniNorm: keys.dniNorm,
-        phoneNorm: keys.phoneNorm,
-        emailNorm: keys.emailNorm,
-        addressNorm: keys.addressNorm,
-        ...(forced ? { duplicateAuthorizedById: actor.id, duplicateAuthorizedAt: new Date() } : {}),
+      await sequelize.transaction(async (t) => {
+        // Al cambiar de vendedor el cliente pasa al rango del vendedor nuevo
+        // (o fuera de los rangos si no tiene); si su N° ya corresponde, lo conserva.
+        const renumber = sellerChanged
+          ? await this.renumberForSeller(current.customerNumber, data.sellerId ?? null, t)
+          : null;
+        await repo.update(
+          id,
+          {
+            ...fields,
+            cuitNorm: keys.cuitNorm,
+            dniNorm: keys.dniNorm,
+            phoneNorm: keys.phoneNorm,
+            emailNorm: keys.emailNorm,
+            addressNorm: keys.addressNorm,
+            ...(forced
+              ? { duplicateAuthorizedById: actor.id, duplicateAuthorizedAt: new Date() }
+              : {}),
+            ...(renumber
+              ? {
+                  customerNumber: renumber,
+                  previousCustomerNumber: current.customerNumber,
+                  renumberedAt: new Date(),
+                }
+              : {}),
+          },
+          t
+        );
       });
     } catch (err) {
       throw this.translateUniqueError(err);
@@ -275,6 +296,24 @@ export class CustomerService {
       }
     }
     return repo.firstFreeOutsideRanges(t);
+  }
+
+  /** Nuevo N° si el actual no corresponde al vendedor; null si se conserva. */
+  private async renumberForSeller(
+    currentNumber: number,
+    sellerId: string | null,
+    t: Transaction
+  ): Promise<number | null> {
+    await repo.lockNumberAssignment(t);
+    const inRange = (r: { rangeStart: number; rangeEnd: number }) =>
+      currentNumber >= r.rangeStart && currentNumber <= r.rangeEnd;
+    const sellerRanges = sellerId ? await rangeRepo.findBySeller(sellerId, t) : [];
+    const fits =
+      sellerRanges.length > 0
+        ? sellerRanges.some(inRange)
+        : !(await rangeRepo.findAll(t)).some(inRange);
+    if (fits) return null;
+    return this.assignNumber(sellerId, undefined, t);
   }
 
   private async assertSeller(sellerId: string) {

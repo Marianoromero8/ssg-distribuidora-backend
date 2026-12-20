@@ -4,10 +4,11 @@ import { CustomerNumberRange } from '../models/customerNumberRange.model';
 import { User } from '../models/user.model';
 
 export class CustomerNumberRangeRepository {
-  findAll() {
+  findAll(t?: Transaction) {
     return CustomerNumberRange.findAll({
       include: [{ model: User, as: 'seller', attributes: ['id', 'name', 'lastname'] }],
       order: [['rangeStart', 'ASC']],
+      transaction: t,
     });
   }
 
