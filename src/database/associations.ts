@@ -14,6 +14,7 @@ import { PFCategory } from '../models/pfCategory.model';
 import { PFProduct } from '../models/pfProduct.model';
 import { PFCustomer } from '../models/pfCustomer.model';
 import { StockMovement } from '../models/stockMovement.model';
+import { ProductPriceChange } from '../models/productPriceChange.model';
 
 export function registerAssociations(): void {
   // Brand → Product
@@ -84,4 +85,18 @@ export function registerAssociations(): void {
   });
   StockMovement.belongsTo(Product, { foreignKey: 'productId', as: 'product', constraints: false });
   StockMovement.belongsTo(User, { foreignKey: 'userId', as: 'user', constraints: false });
+
+  // Product / User → ProductPriceChange (bitácora de precios; mismo criterio
+  // histórico que StockMovement: sin FK real)
+  Product.hasMany(ProductPriceChange, {
+    foreignKey: 'productId',
+    as: 'priceChanges',
+    constraints: false,
+  });
+  ProductPriceChange.belongsTo(Product, {
+    foreignKey: 'productId',
+    as: 'product',
+    constraints: false,
+  });
+  ProductPriceChange.belongsTo(User, { foreignKey: 'userId', as: 'user', constraints: false });
 }

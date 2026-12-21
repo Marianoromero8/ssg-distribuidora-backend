@@ -62,6 +62,13 @@ export enum StockMovementType {
   RETURN = 'RETURN', // devolución / nota de crédito
 }
 
+// Qué precio de un producto se modificó (bitácora product_price_changes).
+export enum ProductPriceField {
+  GASTRONOMICOS = 'GASTRONOMICOS', // lista Gastronómicos
+  MERCADOS = 'MERCADOS', // lista Mercados / Almacenes
+  COST = 'COST', // precio de costo (solo ADMIN)
+}
+
 // Función de una persona en la grilla semanal de zonas.
 export enum ScheduleRole {
   SELLER = 'SELLER', // vendedor / preventa

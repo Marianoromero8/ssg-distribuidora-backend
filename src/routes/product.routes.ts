@@ -9,6 +9,7 @@ import {
   updateProductSchema,
   getProductsQuerySchema,
   getProductsAdminQuerySchema,
+  productPriceHistorySchema,
 } from '../types/product.types';
 import { Role } from '../shared/types/enums';
 
@@ -24,6 +25,13 @@ router.get(
   ctrl.getAllAdmin.bind(ctrl)
 );
 router.get('/:id', ctrl.getById.bind(ctrl));
+router.get(
+  '/:id/price-history',
+  authenticate,
+  authorize(Role.ADMIN),
+  validate(productPriceHistorySchema),
+  ctrl.getPriceHistory.bind(ctrl)
+);
 
 router.post('/', authenticate, authorize(Role.ADMIN), validate(createProductSchema), ctrl.create.bind(ctrl));
 router.put('/:id', authenticate, authorize(Role.ADMIN), validate(updateProductSchema), ctrl.update.bind(ctrl));

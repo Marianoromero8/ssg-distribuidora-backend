@@ -99,6 +99,14 @@ All entities use UUID primary keys and soft-delete via `isActive` boolean.
 
 Punto Fiesta still uses its own `pf_products.stock` (legacy, separate locking in `pfOrder.repository.ts`) until it is linked to `products`.
 
+## Prices
+
+Each product has two hand-entered list prices, `priceGastronomicos` and `priceMercados` (a customer's `priceList` picks one), plus an optional `costPrice`:
+- `costPrice` is ADMIN-only: `ProductRepository` excludes it from every query unless asked (`includeCost`), so public endpoints and EMPLOYEE never get it.
+- The old `price` column is kept as a legacy mirror of `priceGastronomicos` (written by `ProductService`, not accepted by the API).
+- Every price change is logged in `product_price_changes` (field, old → new, user) inside the same transaction, with a row lock on the product so concurrent edits chain correctly. `GET /api/v1/products/:id/price-history` (ADMIN).
+- The list price columns are nullable in the DB only so `sync({ alter })` can add them; `backfillPriceLists()` at boot copies `price` into any missing one.
+
 ## Validation
 
 Use `validate(zodSchema)` middleware in routes. Schemas live in `*.types.ts` and wrap `{ body, params, query }`. Example:

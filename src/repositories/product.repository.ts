@@ -1,4 +1,5 @@
-import { Transaction, WhereOptions } from 'sequelize';
+import { FindAttributeOptions, Transaction, WhereOptions } from 'sequelize';
+import { sequelize } from '../config/database';
 import { Product } from '../models/product.model';
 import { Brand } from '../models/brand.model';
 import { Category } from '../models/category.model';
@@ -12,6 +13,11 @@ interface FilterOptions {
   available?: boolean;
   isPuntoFiesta?: boolean;
 }
+
+// El precio de costo es solo para ADMIN: se excluye de toda consulta salvo que
+// se pida explícitamente.
+const WITHOUT_COST: FindAttributeOptions = { exclude: ['costPrice'] };
+const attributesFor = (includeCost: boolean) => (includeCost ? undefined : WITHOUT_COST);
 
 const ASSOCIATIONS = [
   { model: Brand, as: 'brand', attributes: ['id', 'brandName', 'brandImage'] },
@@ -28,6 +34,7 @@ export class ProductRepository {
 
     return Product.findAndCountAll({
       where,
+      attributes: WITHOUT_COST,
       include: ASSOCIATIONS,
       order: [['productName', 'ASC']],
       limit: pagination.limit,
@@ -35,7 +42,7 @@ export class ProductRepository {
     });
   }
 
-  findAllAdmin(filters: FilterOptions, pagination: PaginationOptions) {
+  findAllAdmin(filters: FilterOptions, pagination: PaginationOptions, includeCost = false) {
     const where: WhereOptions = {};
     if (filters.categoryId) where.categoryId = filters.categoryId;
     if (filters.brandId) where.brandId = filters.brandId;
@@ -45,6 +52,7 @@ export class ProductRepository {
 
     return Product.findAndCountAll({
       where,
+      attributes: attributesFor(includeCost),
       include: ASSOCIATIONS,
       order: [['productName', 'ASC']],
       limit: pagination.limit,
@@ -52,16 +60,39 @@ export class ProductRepository {
     });
   }
 
-  findById(id: string) {
-    return Product.findByPk(id, { include: ASSOCIATIONS });
+  findById(id: string, includeCost = false) {
+    return Product.findByPk(id, { attributes: attributesFor(includeCost), include: ASSOCIATIONS });
   }
 
-  create(data: CreateProductDto, t?: Transaction) {
+  // Solo los precios, con lock de fila: el valor "anterior" de la bitácora debe
+  // ser el real aunque dos ADMIN editen el mismo producto a la vez.
+  findPricesForUpdate(id: string, t: Transaction) {
+    return Product.findByPk(id, {
+      attributes: ['id', 'priceGastronomicos', 'priceMercados', 'costPrice'],
+      transaction: t,
+      lock: t.LOCK.UPDATE,
+    });
+  }
+
+  create(data: CreateProductDto & { price: number }, t?: Transaction) {
     return Product.create(data, { transaction: t });
   }
 
-  update(id: string, data: UpdateProductDto, t?: Transaction) {
+  update(id: string, data: UpdateProductDto & { price?: number }, t?: Transaction) {
     return Product.update(data, { where: { id }, transaction: t });
+  }
+
+  // Migración idempotente al arrancar: los productos previos a las listas de
+  // precios tenían un único `price`; se copia a ambas listas donde falten.
+  async backfillPriceLists() {
+    const [, affected] = await sequelize.query(
+      `UPDATE products
+          SET price_gastronomicos = COALESCE(price_gastronomicos, price),
+              price_mercados = COALESCE(price_mercados, price)
+        WHERE price_gastronomicos IS NULL OR price_mercados IS NULL;`
+    );
+    const count = (affected as { rowCount?: number } | undefined)?.rowCount ?? 0;
+    if (count > 0) console.log(`Price lists backfilled for ${count} products.`);
   }
 
   softDelete(id: string) {

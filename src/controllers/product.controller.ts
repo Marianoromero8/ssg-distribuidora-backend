@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { ProductService } from '../services/product.service';
 import { getPagination } from '../shared/utils/pagination';
 import { AppError } from '../shared/errors/AppError';
+import { Role } from '../shared/types/enums';
 
 const service = new ProductService();
 
@@ -27,13 +28,19 @@ export class ProductController {
       available: available === 'true' ? true : available === 'false' ? false : undefined,
       isPuntoFiesta: isPuntoFiesta === 'true' ? true : isPuntoFiesta === 'false' ? false : undefined,
     };
-    const result = await service.getAllAdmin(filters, pagination);
+    // El precio de costo solo lo ve ADMIN; EMPLOYEE ve las listas de precios.
+    const result = await service.getAllAdmin(filters, pagination, req.user?.role === Role.ADMIN);
     res.json({ status: 'success', data: result });
   }
 
   async getById(req: Request, res: Response) {
     const product = await service.getById(req.params.id);
     res.json({ status: 'success', data: product });
+  }
+
+  async getPriceHistory(req: Request, res: Response) {
+    const history = await service.getPriceHistory(req.params.id);
+    res.json({ status: 'success', data: history });
   }
 
   async create(req: Request, res: Response) {
