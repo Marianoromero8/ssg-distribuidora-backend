@@ -13,8 +13,8 @@ router.get('/', ctrl.getAll.bind(ctrl));
 router.get('/:id', ctrl.getById.bind(ctrl));
 router.get('/product/:productId', ctrl.getByProduct.bind(ctrl));
 
-router.post('/', authenticate, authorize(Role.ADMIN, Role.EMPLOYEE), validate(createPromotionSchema), ctrl.create.bind(ctrl));
-router.put('/:id', authenticate, authorize(Role.ADMIN, Role.EMPLOYEE), validate(updatePromotionSchema), ctrl.update.bind(ctrl));
+router.post('/', authenticate, authorize(Role.ADMIN), validate(createPromotionSchema), ctrl.create.bind(ctrl));
+router.put('/:id', authenticate, authorize(Role.ADMIN), validate(updatePromotionSchema), ctrl.update.bind(ctrl));
 router.delete('/:id', authenticate, authorize(Role.ADMIN), ctrl.delete.bind(ctrl));
 
 export default router;

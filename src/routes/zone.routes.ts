@@ -18,12 +18,12 @@ const router = Router();
 const ctrl = new ZoneController();
 const barrios = new BarrioController();
 
-// Barrios (lectura: también EMPLOYEE, para elegir el barrio al dar de alta un cliente)
+// Barrios (lectura: también VENDEDOR, para elegir el barrio al dar de alta un cliente)
 // y grilla semanal. Van antes de '/:id' para que no los tome como un id de zona.
 router.get(
   '/barrios',
   authenticate,
-  authorize(Role.ADMIN, Role.EMPLOYEE),
+  authorize(Role.ADMIN, Role.SELLER),
   validate(getBarriosQuerySchema),
   barrios.getAll.bind(barrios)
 );
@@ -51,9 +51,9 @@ router.put(
 );
 
 // Any authenticated user can read zones (needed to show in user schedule)
-router.get('/', authenticate, authorize(Role.ADMIN, Role.EMPLOYEE), ctrl.getAll.bind(ctrl));
+router.get('/', authenticate, authorize(Role.ADMIN, Role.SELLER), ctrl.getAll.bind(ctrl));
 router.get('/active', ctrl.getAllActive.bind(ctrl));
-router.get('/:id', authenticate, authorize(Role.ADMIN, Role.EMPLOYEE), ctrl.getById.bind(ctrl));
+router.get('/:id', authenticate, authorize(Role.ADMIN, Role.SELLER), ctrl.getById.bind(ctrl));
 
 router.post('/', authenticate, authorize(Role.ADMIN), validate(createZoneSchema), ctrl.create.bind(ctrl));
 router.put('/:id', authenticate, authorize(Role.ADMIN), validate(updateZoneSchema), ctrl.update.bind(ctrl));

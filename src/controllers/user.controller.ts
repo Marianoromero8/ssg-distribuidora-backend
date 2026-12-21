@@ -51,7 +51,7 @@ export class UserController {
   }
 
   async updateRole(req: Request, res: Response) {
-    const result = await service.updateRole(req.params.id, req.body.role);
+    const result = await service.updateRole(req.params.id, req.body.role, req.user!.id);
     res.json({ status: 'success', data: result });
   }
 

@@ -168,6 +168,10 @@ export class CustomerRepository {
     return Customer.create(data, { transaction: t });
   }
 
+  countBySeller(sellerId: string, t?: Transaction) {
+    return Customer.count({ where: { sellerId }, transaction: t });
+  }
+
   countByBarrio(barrioId: string) {
     return Customer.count({ where: { barrioId } });
   }

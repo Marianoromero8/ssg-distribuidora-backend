@@ -23,17 +23,18 @@ export class CustomerController {
         barrioId,
         isActive: isActive === 'true' ? true : isActive === 'false' ? false : undefined,
       },
-      pagination
+      pagination,
+      req.user
     );
     res.json({ status: 'success', data: result });
   }
 
   async getById(req: Request, res: Response) {
-    res.json({ status: 'success', data: await service.getById(req.params.id) });
+    res.json({ status: 'success', data: await service.getById(req.params.id, req.user) });
   }
 
   async getByNumber(req: Request, res: Response) {
-    const customer = await service.getByNumber(Number(req.params.number));
+    const customer = await service.getByNumber(Number(req.params.number), req.user);
     res.json({ status: 'success', data: customer });
   }
 
