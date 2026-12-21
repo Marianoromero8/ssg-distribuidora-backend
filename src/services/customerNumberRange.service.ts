@@ -3,6 +3,7 @@ import { UserRepository } from '../repositories/user.repository';
 import { AppError } from '../shared/errors/AppError';
 import { NotFoundError } from '../shared/errors/NotFoundError';
 import type { User } from '../models/user.model';
+import { canSell } from '../shared/utils/roles';
 
 const repo = new CustomerNumberRangeRepository();
 const userRepo = new UserRepository();
@@ -56,7 +57,7 @@ export class CustomerNumberRangeService {
   private async validate(sellerId: string, start: number, end: number, excludeId?: string) {
     if (start > end) throw new AppError('El número inicial no puede ser mayor que el final', 400);
     const seller = await userRepo.findById(sellerId);
-    if (!seller || !seller.isActive) throw new NotFoundError('Vendedor');
+    if (!seller || !seller.isActive || !canSell(seller.role)) throw new NotFoundError('Vendedor');
     const overlapping = await repo.findOverlapping(start, end, excludeId);
     if (overlapping.length > 0) {
       const o = overlapping[0] as (typeof overlapping)[0] & RangeWithSeller;

@@ -4,6 +4,7 @@ import { ZoneRepository } from '../repositories/zone.repository';
 import { AppError } from '../shared/errors/AppError';
 import { NotFoundError } from '../shared/errors/NotFoundError';
 import { SetGridCellDto } from '../types/barrio.types';
+import { assertScheduleType } from './userSchedule.service';
 
 const scheduleRepo = new UserScheduleRepository();
 const zoneRepo = new ZoneRepository();
@@ -22,7 +23,9 @@ export class ZoneGridService {
 
   async setCell(data: SetGridCellDto) {
     const staff = await scheduleRepo.findStaff();
-    if (!staff.some((u) => u.id === data.userId)) throw new NotFoundError('Usuario');
+    const person = staff.find((u) => u.id === data.userId);
+    if (!person) throw new NotFoundError('Usuario');
+    assertScheduleType(person, data.assignmentType);
 
     const zoneIds = [...new Set(data.zoneIds)];
     for (const zoneId of zoneIds) {

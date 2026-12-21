@@ -20,7 +20,7 @@ router.get('/', validate(getProductsQuerySchema), ctrl.getAll.bind(ctrl));
 router.get(
   '/admin',
   authenticate,
-  authorize(Role.ADMIN, Role.EMPLOYEE),
+  authorize(Role.ADMIN, Role.SELLER),
   validate(getProductsAdminQuerySchema),
   ctrl.getAllAdmin.bind(ctrl)
 );

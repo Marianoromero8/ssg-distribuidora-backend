@@ -72,9 +72,12 @@ All errors extend `AppError` (in `src/shared/errors/`). Throw them from services
 
 ## Auth & roles
 
-- `authenticate` middleware: verifies JWT, attaches `req.user = { id, email, role }`.
+- `authenticate` middleware: verifies the JWT, then **reads the user's current `role` and `isActive` from the DB on every request** and attaches `req.user = { id, email, role }`. The role inside the token is ignored, so a role change or a deactivation applies immediately (tokens last weeks).
 - `authorize(...roles)` middleware factory: guards routes by role.
-- Roles: `ADMIN`, `EMPLOYEE`, `CLIENT` (defined in `src/shared/types/enums.ts`).
+- Roles (`src/shared/types/enums.ts`): `ADMIN`, `SELLER` (vendedor), `DRIVER` (repartidor), `CLIENT`. `EMPLOYEE` was split into SELLER/DRIVER on 2026-12-21: `UserRepository.migrateEmployeeRole()` turns old EMPLOYEE rows into SELLER at boot. `'EMPLOYEE'` still exists in the Postgres enum type (sync only adds enum values, never drops them) but nothing uses it.
+- Staff rules live in `src/shared/utils/roles.ts`: a SELLER only figures as seller and a DRIVER only as driver in the weekly grid (`SCHEDULE_TYPES_BY_ROLE`); an ADMIN can be either. Only ADMIN/SELLER can be a customer's habitual seller or own a number range (`canSell`).
+- SELLER: reads products (no cost), brands and barrios; sees **only his own customers** (`CustomerService` scopes by `sellerId`; another seller's customer answers 404 and duplicate matches hide its name); customers he creates are assigned to him. DRIVER: only `/users/me` and `/users/me/schedule` (zones + their barrios). Brands and promotions writes: ADMIN only.
+- Changing a role (`UserService.updateRole`): nobody changes their own role; a seller with customers or ranges can't stop being a seller (409); SELLER ↔ DRIVER converts the grid rows to the new function.
 - `GET /users/me` and `GET /users/me/schedule` are self-service routes (any authenticated role) registered in `user.routes.ts` before the router-wide `authorize(Role.ADMIN)` gate — everything else under `/users` is ADMIN-only.
 - Read endpoints on products/brands/promotions are public. Writes require auth.
 - Delete operations require `ADMIN` only.

@@ -22,6 +22,7 @@ import {
   normalizePhone,
 } from '../shared/utils/normalize';
 import { PaginationOptions, buildPaginatedResponse } from '../shared/utils/pagination';
+import { canSell } from '../shared/utils/roles';
 import { CreateCustomerDto, UpdateCustomerDto } from '../types/customer.types';
 
 const repo = new CustomerRepository();
@@ -51,6 +52,10 @@ export interface DuplicateMatch {
   isActive: boolean;
   fields: DuplicateField[];
 }
+
+// Un VENDEDOR solo trabaja con sus propios clientes (vendedor habitual = él).
+const isSellerActor = (actor?: Actor) => actor?.role === Role.SELLER;
+const OTHER_SELLER_NAME = 'Cliente de otro vendedor';
 
 function buildKeys(data: {
   cuit?: string | null;
@@ -84,25 +89,38 @@ function matchedFields(keys: Partial<NormalizedKeys>, c: Customer): DuplicateFie
 }
 
 export class CustomerService {
-  async getAll(filters: CustomerFilters, pagination: PaginationOptions) {
-    const result = await repo.findAll(filters, pagination);
+  async getAll(filters: CustomerFilters, pagination: PaginationOptions, actor?: Actor) {
+    const scoped = isSellerActor(actor) ? { ...filters, sellerId: actor!.id } : filters;
+    const result = await repo.findAll(scoped, pagination);
     return buildPaginatedResponse(result, pagination);
   }
 
-  async getById(id: string) {
+  // Para un VENDEDOR, un cliente ajeno responde igual que uno inexistente.
+  async getById(id: string, actor?: Actor) {
     const customer = await repo.findById(id);
-    if (!customer) throw new NotFoundError('Cliente');
+    if (!customer || (isSellerActor(actor) && customer.sellerId !== actor!.id)) {
+      throw new NotFoundError('Cliente');
+    }
     return customer;
   }
 
-  async getByNumber(customerNumber: number) {
+  async getByNumber(customerNumber: number, actor?: Actor) {
     const customer = await repo.findByNumber(customerNumber);
-    if (!customer) throw new NotFoundError(`Cliente N° ${customerNumber}`);
+    if (!customer || (isSellerActor(actor) && customer.sellerId !== actor!.id)) {
+      throw new NotFoundError(`Cliente N° ${customerNumber}`);
+    }
     return customer;
   }
 
   async create(data: CreateCustomerDto, actor: Actor) {
     const isAdmin = actor.role === Role.ADMIN;
+    // El cliente que da de alta un VENDEDOR queda a su nombre (y toma un N° de su rango).
+    if (isSellerActor(actor)) {
+      if (data.sellerId && data.sellerId !== actor.id) {
+        throw new ForbiddenError('Un vendedor solo puede dar de alta clientes a su nombre');
+      }
+      data = { ...data, sellerId: actor.id };
+    }
     if (data.creditLimit != null && !isAdmin) {
       throw new ForbiddenError('Solo un ADMIN puede fijar el límite de crédito');
     }
@@ -226,11 +244,14 @@ export class CustomerService {
     excludeId?: string
   ): Promise<boolean> {
     const found = await repo.findMatches(keys, excludeId);
+    // A un VENDEDOR no se le muestran los datos de clientes de otros vendedores:
+    // solo el N° y qué dato coincide.
+    const hide = (c: Customer) => isSellerActor(actor) && c.sellerId !== actor.id;
     const matches: DuplicateMatch[] = found
       .map((c) => ({
         id: c.id,
         customerNumber: c.customerNumber,
-        businessName: c.businessName,
+        businessName: hide(c) ? OTHER_SELLER_NAME : c.businessName,
         isActive: c.isActive,
         fields: matchedFields(keys, c),
       }))
@@ -327,7 +348,7 @@ export class CustomerService {
 
   private async assertSeller(sellerId: string) {
     const seller = await userRepo.findById(sellerId);
-    if (!seller || !seller.isActive) throw new NotFoundError('Vendedor');
+    if (!seller || !seller.isActive || !canSell(seller.role)) throw new NotFoundError('Vendedor');
   }
 
   // Red de seguridad ante dos altas simultáneas con el mismo CUIT/DNI: el

@@ -28,7 +28,7 @@ export class ProductController {
       available: available === 'true' ? true : available === 'false' ? false : undefined,
       isPuntoFiesta: isPuntoFiesta === 'true' ? true : isPuntoFiesta === 'false' ? false : undefined,
     };
-    // El precio de costo solo lo ve ADMIN; EMPLOYEE ve las listas de precios.
+    // El precio de costo solo lo ve ADMIN; el VENDEDOR ve las listas de precios.
     const result = await service.getAllAdmin(filters, pagination, req.user?.role === Role.ADMIN);
     res.json({ status: 'success', data: result });
   }

@@ -19,7 +19,7 @@ import { Role } from '../shared/types/enums';
 
 const router = Router();
 const ctrl = new CustomerController();
-const staff = [authenticate, authorize(Role.ADMIN, Role.EMPLOYEE)];
+const staff = [authenticate, authorize(Role.ADMIN, Role.SELLER)];
 const adminOnly = [authenticate, authorize(Role.ADMIN)];
 
 // Rangos de numeración por vendedor (ADMIN) — antes de '/:id'.
@@ -43,7 +43,8 @@ router.delete(
   ctrl.deleteRange.bind(ctrl)
 );
 
-// Clientes: lectura y alta para ADMIN y EMPLOYEE; edición solo ADMIN.
+// Clientes: lectura y alta para ADMIN y VENDEDOR (el vendedor solo ve los suyos
+// y los que da de alta quedan a su nombre); edición solo ADMIN.
 router.get('/', ...staff, validate(getCustomersQuerySchema), ctrl.getAll.bind(ctrl));
 router.get(
   '/number/:number',
