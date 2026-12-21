@@ -86,6 +86,19 @@ export class SalesOrderRepository {
     await sequelize.query(`ALTER TABLE sales_orders ALTER COLUMN order_number SET NOT NULL;`);
   }
 
+  /**
+   * Próximo N° de pedido, pedido explícitamente a la secuencia. No se confía en
+   * el DEFAULT de la columna: sync({ alter }) lo quita en cada arranque y recién
+   * bootstrapOrderNumberSequence() lo repone, así que un reinicio a mitad de
+   * camino dejaba pedidos sin número.
+   */
+  async nextOrderNumber(t: Transaction): Promise<number> {
+    const [[row]] = (await sequelize.query(`SELECT nextval('sales_orders_order_number_seq') AS n`, {
+      transaction: t,
+    })) as [{ n: string }[], unknown];
+    return Number(row.n);
+  }
+
   findAll(filters: SalesOrderFilters, pagination: PaginationOptions) {
     return SalesOrder.findAndCountAll({
       where: buildWhere(filters),

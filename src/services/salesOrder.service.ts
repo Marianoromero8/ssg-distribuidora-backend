@@ -179,6 +179,7 @@ export class SalesOrderService {
         await repo.create(
           {
             id,
+            orderNumber: await repo.nextOrderNumber(t),
             customerId: customer.id,
             sellerId,
             priceList: customer.priceList,
