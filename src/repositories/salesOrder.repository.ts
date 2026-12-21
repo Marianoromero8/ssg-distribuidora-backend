@@ -162,7 +162,15 @@ export class SalesOrderRepository {
   findProducts(ids: string[], t: Transaction) {
     return Product.findAll({
       where: { id: ids },
-      attributes: ['id', 'productName', 'priceGastronomicos', 'priceMercados', 'available'],
+      attributes: [
+        'id',
+        'productName',
+        'priceGastronomicos',
+        'priceMercados',
+        'available',
+        'isWeighable',
+        'avgWeightKg',
+      ],
       transaction: t,
     });
   }
@@ -181,6 +189,59 @@ export class SalesOrderRepository {
 
   updateItem(id: string, data: Partial<SalesOrderItemCreationAttributes>, t: Transaction) {
     return SalesOrderItem.update(data, { where: { id }, transaction: t });
+  }
+
+  /** Renglones pedidos con su pedido (para cargar pesos). */
+  findItemsByIds(ids: string[], t: Transaction) {
+    return SalesOrderItem.findAll({ where: { id: ids }, transaction: t });
+  }
+
+  /** Lockea varios pedidos en orden de id (evita deadlocks entre cargas simultáneas). */
+  lockOrders(ids: string[], t: Transaction) {
+    return SalesOrder.findAll({
+      where: { id: ids },
+      order: [['id', 'ASC']],
+      transaction: t,
+      lock: t.LOCK.UPDATE,
+    });
+  }
+
+  /**
+   * Renglones pesables de los pedidos de un día de reparto (sin cancelados):
+   * la planilla de pesables y la pantalla de carga de pesos.
+   */
+  findWeighableLines(deliveryDate: string) {
+    return SalesOrderItem.findAll({
+      where: { isWeighable: true },
+      include: [
+        {
+          model: SalesOrder,
+          as: 'order',
+          required: true,
+          where: { deliveryDate, status: { [Op.ne]: SalesOrderStatus.CANCELLED } },
+          attributes: ['id', 'orderNumber', 'status', 'deliveryDate', 'sellerId'],
+          include: [
+            {
+              model: Customer,
+              as: 'customer',
+              attributes: ['id', 'customerNumber', 'businessName', 'contactName', 'address'],
+            },
+            { model: User, as: 'seller', attributes: USER_ATTRS },
+          ],
+        },
+        { model: User, as: 'weighedBy', attributes: USER_ATTRS },
+      ],
+      order: [
+        [
+          { model: SalesOrder, as: 'order' },
+          { model: Customer, as: 'customer' },
+          'customerNumber',
+          'ASC',
+        ],
+        [{ model: SalesOrder, as: 'order' }, 'orderNumber', 'ASC'],
+        ['productName', 'ASC'],
+      ],
+    });
   }
 
   deleteItems(ids: string[], t: Transaction) {

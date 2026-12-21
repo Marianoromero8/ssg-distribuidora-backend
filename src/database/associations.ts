@@ -108,6 +108,11 @@ export function registerAssociations(): void {
   SalesOrder.hasMany(SalesOrderItem, { foreignKey: 'orderId', as: 'items' });
   SalesOrderItem.belongsTo(SalesOrder, { foreignKey: 'orderId', as: 'order' });
   SalesOrderItem.belongsTo(Product, { foreignKey: 'productId', as: 'product', constraints: false });
+  SalesOrderItem.belongsTo(User, {
+    foreignKey: 'weighedById',
+    as: 'weighedBy',
+    constraints: false,
+  });
   SalesOrder.belongsTo(Customer, { foreignKey: 'customerId', as: 'customer', constraints: false });
   Customer.hasMany(SalesOrder, { foreignKey: 'customerId', as: 'salesOrders', constraints: false });
   SalesOrder.belongsTo(User, { foreignKey: 'sellerId', as: 'seller', constraints: false });

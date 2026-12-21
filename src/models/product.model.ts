@@ -20,6 +20,11 @@ interface ProductAttributes {
   available: boolean;
   isFeatured: boolean;
   isPuntoFiesta: boolean;
+  // Pesable: el precio de lista es por kg y en el pedido se piden piezas que
+  // después se pesan. avgWeightKg (peso promedio por pieza) sirve para el total
+  // estimado mientras no se cargó el peso real.
+  isWeighable: boolean;
+  avgWeightKg: number | null;
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -35,6 +40,8 @@ interface ProductCreationAttributes
     | 'isFeatured'
     | 'isPuntoFiesta'
     | 'costPrice'
+    | 'isWeighable'
+    | 'avgWeightKg'
   > {}
 
 export class Product
@@ -58,6 +65,8 @@ export class Product
   declare available: boolean;
   declare isFeatured: boolean;
   declare isPuntoFiesta: boolean;
+  declare isWeighable: boolean;
+  declare avgWeightKg: number | null;
   declare createdAt: Date;
   declare updatedAt: Date;
 }
@@ -141,6 +150,15 @@ Product.init(
       type: DataTypes.BOOLEAN,
       allowNull: false,
       defaultValue: false,
+    },
+    isWeighable: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false,
+    },
+    avgWeightKg: {
+      type: DataTypes.DECIMAL(8, 3),
+      allowNull: true,
     },
   },
   {
