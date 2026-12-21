@@ -110,6 +110,17 @@ Each product has two hand-entered list prices, `priceGastronomicos` and `priceMe
 - Every price change is logged in `product_price_changes` (field, old → new, user) inside the same transaction, with a row lock on the product so concurrent edits chain correctly. `GET /api/v1/products/:id/price-history` (ADMIN).
 - The list price columns are nullable in the DB only so `sync({ alter })` can add them; `backfillPriceLists()` at boot copies `price` into any missing one.
 
+## Sales orders
+
+`sales_orders` + `sales_order_items` (`/api/v1/sales-orders`, ADMIN and SELLER; DRIVER 403). `SalesOrderService`:
+- Price comes from the customer's list (`priceGastronomicos`/`priceMercados`) and is **frozen** in the line (`unitPrice`); editing keeps the frozen price of existing lines, new lines take the current price. A product without price in that list (0/null) or disabled (`available=false`) can't be sold (400).
+- Per-line `discountPercent` (0–100, 2 decimals). Money is computed in integer cents (`lineTotal`, `subtotal`, `discountTotal`, `total`).
+- Stock goes through `StockService` in the same transaction (SALE / SALE_CANCEL, `referenceType: 'SALES_ORDER'`): insufficient stock rejects the whole order (409). Edits apply only the quantity difference; cancel returns everything.
+- `deliveryDate` (DATEONLY) defaults to tomorrow in Argentina time, Sunday → Monday (`shared/utils/argentinaDate.ts`). Only ADMIN can set/change it (today or later, never Sunday).
+- Status: PENDING (editable/cancelable) → PRINTED (set by order printing, then 409 on edit/cancel) / CANCELLED. Edits and cancels lock the order row.
+- SELLER: only his customers' and his own orders (others 404), orders always in his name, can't move the date. ADMIN: any seller (`canSell`), default = customer's habitual seller, or himself if none.
+- `orderNumber` from a Postgres sequence (`SalesOrderRepository.bootstrapOrderNumberSequence()` at boot). `GET /meta` (today + default delivery date), `GET /summary` (count/total per seller, for tabs).
+
 ## Validation
 
 Use `validate(zodSchema)` middleware in routes. Schemas live in `*.types.ts` and wrap `{ body, params, query }`. Example:

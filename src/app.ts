@@ -23,6 +23,7 @@ import pfSettingsRoutes from './routes/pfSettings.routes';
 import pfMessageTemplateRoutes from './routes/pfMessageTemplate.routes';
 import whatsappStatusRoutes from './routes/whatsappStatus.routes';
 import stockRoutes from './routes/stock.routes';
+import salesOrderRoutes from './routes/salesOrder.routes';
 import { errorHandler } from './middlewares/errorHandler';
 import { env } from './config/env';
 
@@ -66,6 +67,7 @@ app.use('/api/v1/banners', bannerRoutes);
 app.use('/api/v1/zones', zoneRoutes);
 app.use('/api/v1/announcements', announcementRoutes);
 app.use('/api/v1/stock', stockRoutes);
+app.use('/api/v1/sales-orders', salesOrderRoutes);
 app.use('/api/v1/punto-fiesta/orders', pfOrderRoutes);
 app.use('/api/v1/punto-fiesta/customers', pfCustomerRoutes);
 app.use('/api/v1/punto-fiesta/products', pfProductRoutes);
