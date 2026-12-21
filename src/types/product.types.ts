@@ -1,15 +1,6 @@
 import { z } from 'zod';
 import { ContentUnit } from '../shared/types/enums';
 
-// Peso promedio por pieza de un pesable, en kg (hasta gramos).
-const weight = z
-  .number()
-  .positive()
-  .max(1000)
-  .refine((n) => Math.abs(n * 1000 - Math.round(n * 1000)) < 1e-6, {
-    message: 'El peso admite hasta 3 decimales (gramos)',
-  });
-
 export const createProductSchema = z.object({
   body: z.object({
     productName: z.string().min(1).max(200),
@@ -26,7 +17,6 @@ export const createProductSchema = z.object({
     pfStock: z.number().int().min(0).optional(),
     isFeatured: z.boolean().optional(),
     isWeighable: z.boolean().optional(),
-    avgWeightKg: weight.nullable().optional(),
   }),
 });
 
@@ -49,7 +39,6 @@ export const updateProductSchema = z.object({
     isFeatured: z.boolean().optional(),
     isPuntoFiesta: z.boolean().optional(),
     isWeighable: z.boolean().optional(),
-    avgWeightKg: weight.nullable().optional(), // null = borrar el promedio
   }),
 });
 

@@ -72,16 +72,16 @@ interface PricedLine {
   quantity: number;
   discountPercent: number | string;
   isWeighable: boolean;
-  estimatedWeightKg: number | string | null;
   weightKg: number | string | null;
 }
 
-/** Importe de un renglón: los pesables usan el peso real si ya se pesó, si no el estimado. */
+/**
+ * Importe de un renglón. Un pesable sin pesar todavía no tiene importe (0): se
+ * suma al cargar el peso real (el peso varía mucho entre piezas, no se estima).
+ */
 function itemAmounts(item: PricedLine): LineAmounts {
   const pending = item.isWeighable && item.weightKg === null;
-  const grams = item.isWeighable
-    ? toGrams((pending ? item.estimatedWeightKg : item.weightKg) ?? 0)
-    : null;
+  const grams = item.isWeighable ? (pending ? 0 : toGrams(item.weightKg!)) : null;
   return {
     ...lineAmounts(item.unitPrice, item.quantity, Number(item.discountPercent), grams),
     pending,
@@ -97,19 +97,6 @@ function totals(lines: LineAmounts[]) {
     total: fromCents(total),
     weightPending: lines.some((l) => l.pending),
   };
-}
-
-/** Peso estimado de un renglón pesable nuevo: promedio por pieza × piezas, en kg. */
-function estimatedWeightKg(product: Product, quantity: number): number | null {
-  if (!product.isWeighable) return null;
-  const avg = Number(product.avgWeightKg);
-  if (!(avg > 0)) {
-    throw new AppError(
-      `"${product.productName}" es pesable pero no tiene cargado el peso promedio por pieza`,
-      400
-    );
-  }
-  return (toGrams(avg) * quantity) / 1000;
 }
 
 /** Precio de la lista del cliente; un producto sin precio cargado no se puede vender. */
@@ -203,19 +190,16 @@ export class SalesOrderService {
           const product = products.get(i.productId)!;
           const unitPrice = listPrice(product, customer.priceList);
           const discountPercent = i.discountPercent ?? 0;
-          const estimated = estimatedWeightKg(product, i.quantity);
           return {
             dto: i,
             product,
             unitPrice,
             discountPercent,
-            estimated,
             amounts: itemAmounts({
               unitPrice,
               quantity: i.quantity,
               discountPercent,
               isWeighable: product.isWeighable,
-              estimatedWeightKg: estimated,
               weightKg: null,
             }),
           };
@@ -259,7 +243,6 @@ export class SalesOrderService {
             discountPercent: r.discountPercent,
             lineTotal: fromCents(r.amounts.lineCents),
             isWeighable: r.product.isWeighable,
-            estimatedWeightKg: r.estimated,
           })),
           t
         );
@@ -385,15 +368,10 @@ export class SalesOrderService {
       const existing = currentByProduct.get(i.productId);
       if (existing) {
         const qtyChanged = existing.quantity !== i.quantity;
-        // Pesable con otra cantidad de piezas: se re-estima con el mismo
-        // promedio por pieza y hay que volver a pesarlo.
+        // Pesable con otra cantidad de piezas: hay que volver a pesarlo.
         const weightReset =
           existing.isWeighable && qtyChanged
             ? {
-                estimatedWeightKg:
-                  (Math.round(toGrams(existing.estimatedWeightKg ?? 0) / existing.quantity) *
-                    i.quantity) /
-                  1000,
                 weightKg: null,
                 weighedAt: null,
                 weighedById: null,
@@ -404,7 +382,6 @@ export class SalesOrderService {
           quantity: i.quantity,
           discountPercent,
           isWeighable: existing.isWeighable,
-          estimatedWeightKg: existing.estimatedWeightKg,
           weightKg: existing.weightKg,
           ...weightReset,
         });
@@ -426,13 +403,11 @@ export class SalesOrderService {
       } else {
         const product = products.get(i.productId)!;
         const unitPrice = listPrice(product, order.priceList);
-        const estimated = estimatedWeightKg(product, i.quantity);
         const a = itemAmounts({
           unitPrice,
           quantity: i.quantity,
           discountPercent,
           isWeighable: product.isWeighable,
-          estimatedWeightKg: estimated,
           weightKg: null,
         });
         amounts.push(a);
@@ -445,7 +420,6 @@ export class SalesOrderService {
           discountPercent,
           lineTotal: fromCents(a.lineCents),
           isWeighable: product.isWeighable,
-          estimatedWeightKg: estimated,
         });
       }
     }
@@ -475,7 +449,6 @@ export class SalesOrderService {
         quantity: l.quantity,
         unitPrice: l.unitPrice,
         discountPercent: l.discountPercent,
-        estimatedWeightKg: l.estimatedWeightKg,
         weightKg: l.weightKg,
         lineTotal: l.lineTotal,
         weighedAt: l.weighedAt,

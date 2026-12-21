@@ -169,7 +169,6 @@ export class SalesOrderRepository {
         'priceMercados',
         'available',
         'isWeighable',
-        'avgWeightKg',
       ],
       transaction: t,
     });

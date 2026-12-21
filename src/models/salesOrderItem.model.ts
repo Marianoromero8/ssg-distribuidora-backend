@@ -15,13 +15,11 @@ interface SalesOrderItemAttributes {
   // Descuento manual del renglón, 0 a 100 (%).
   discountPercent: number;
   // unitPrice × quantity − descuento, redondeado a centavos. En un pesable:
-  // unitPrice (por kg) × peso (real si ya se pesó, si no el estimado).
+  // unitPrice (por kg) × peso real; 0 mientras no se pesó.
   lineTotal: number;
   // Pesable: copia del producto al cargar el renglón (si después el producto
   // deja de ser pesable, el pedido no cambia).
   isWeighable: boolean;
-  // Peso estimado del renglón (promedio por pieza × piezas), en kg.
-  estimatedWeightKg: number | null;
   // Peso real cargado después de pesar; null = todavía sin pesar.
   weightKg: number | null;
   weighedAt: Date | null;
@@ -32,7 +30,7 @@ interface SalesOrderItemAttributes {
 
 export type SalesOrderItemCreationAttributes = Optional<
   SalesOrderItemAttributes,
-  'id' | 'isWeighable' | 'estimatedWeightKg' | 'weightKg' | 'weighedAt' | 'weighedById'
+  'id' | 'isWeighable' | 'weightKg' | 'weighedAt' | 'weighedById'
 >;
 
 export class SalesOrderItem
@@ -48,7 +46,6 @@ export class SalesOrderItem
   declare discountPercent: number;
   declare lineTotal: number;
   declare isWeighable: boolean;
-  declare estimatedWeightKg: number | null;
   declare weightKg: number | null;
   declare weighedAt: Date | null;
   declare weighedById: string | null;
@@ -67,7 +64,6 @@ SalesOrderItem.init(
     discountPercent: { type: DataTypes.DECIMAL(5, 2), allowNull: false, defaultValue: 0 },
     lineTotal: { type: DataTypes.DECIMAL(14, 2), allowNull: false },
     isWeighable: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
-    estimatedWeightKg: { type: DataTypes.DECIMAL(10, 3), allowNull: true },
     weightKg: { type: DataTypes.DECIMAL(10, 3), allowNull: true },
     weighedAt: { type: DataTypes.DATE, allowNull: true },
     weighedById: { type: DataTypes.UUID, allowNull: true },
