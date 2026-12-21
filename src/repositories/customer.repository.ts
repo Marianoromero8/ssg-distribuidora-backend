@@ -101,6 +101,7 @@ export class CustomerRepository {
       const or: WhereOptions[] = [
         { businessName: { [Op.iLike]: `%${q}%` } },
         { contactName: { [Op.iLike]: `%${q}%` } },
+        { address: { [Op.iLike]: `%${q}%` } },
       ];
       if (digits.length > 0) {
         if (/^\d+$/.test(q) && q.length <= 9) or.push({ customerNumber: Number(q) });
