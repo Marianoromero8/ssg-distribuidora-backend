@@ -154,6 +154,8 @@ async function importData() {
           brandId: brand.id,
           categoryId,
           price: 0,
+          priceGastronomicos: 0,
+          priceMercados: 0,
           contentValue,
           contentUnit,
           packQuantity,

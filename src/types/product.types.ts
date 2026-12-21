@@ -7,7 +7,9 @@ export const createProductSchema = z.object({
     productImage: z.string().url().optional().nullable(),
     brandId: z.string().uuid(),
     categoryId: z.string().uuid(),
-    price: z.number().positive(),
+    priceGastronomicos: z.number().positive(),
+    priceMercados: z.number().positive(),
+    costPrice: z.number().positive().nullable().optional(),
     contentValue: z.number().positive(),
     contentUnit: z.nativeEnum(ContentUnit),
     packQuantity: z.number().int().positive(),
@@ -24,7 +26,9 @@ export const updateProductSchema = z.object({
     productImage: z.string().url().optional().nullable(),
     brandId: z.string().uuid().optional(),
     categoryId: z.string().uuid().optional(),
-    price: z.number().positive().optional(),
+    priceGastronomicos: z.number().positive().optional(),
+    priceMercados: z.number().positive().optional(),
+    costPrice: z.number().positive().nullable().optional(), // null = borrar el costo
     contentValue: z.number().positive().optional(),
     contentUnit: z.nativeEnum(ContentUnit).optional(),
     packQuantity: z.number().int().positive().optional(),
@@ -60,3 +64,7 @@ export const getProductsAdminQuerySchema = z.object({
 
 export type CreateProductDto = z.infer<typeof createProductSchema>['body'];
 export type UpdateProductDto = z.infer<typeof updateProductSchema>['body'];
+
+export const productPriceHistorySchema = z.object({
+  params: z.object({ id: z.string().uuid() }),
+});

@@ -8,12 +8,68 @@ import { uploadToCloudinary } from '../middlewares/upload';
 import { Product } from '../models/product.model';
 import { sequelize } from '../config/database';
 import { StockService } from './stock.service';
-import { StockMovementType } from '../shared/types/enums';
+import { ProductPriceField, StockMovementType } from '../shared/types/enums';
+import {
+  NewProductPriceChange,
+  ProductPriceChangeRepository,
+} from '../repositories/productPriceChange.repository';
 
 const repo = new ProductRepository();
+const priceChangeRepo = new ProductPriceChangeRepository();
 const brandRepo = new BrandRepository();
 const categoryRepo = new CategoryRepository();
 const stockService = new StockService();
+
+type PriceValues = Partial<Record<ProductPriceField, number | null>>;
+
+// Columna del producto que guarda cada precio de la bitácora.
+const PRICE_COLUMNS = {
+  [ProductPriceField.GASTRONOMICOS]: 'priceGastronomicos',
+  [ProductPriceField.MERCADOS]: 'priceMercados',
+  [ProductPriceField.COST]: 'costPrice',
+} as const;
+
+// Los DECIMAL llegan de Postgres como string ("1500.00"): se comparan en centavos.
+const toCents = (v: number | string | null | undefined) =>
+  v === null || v === undefined ? null : Math.round(Number(v) * 100);
+
+// Filas de bitácora para los precios que realmente cambian (old → new).
+function diffPrices(
+  productId: string,
+  before: PriceValues,
+  after: PriceValues,
+  userId?: string
+): NewProductPriceChange[] {
+  const rows: NewProductPriceChange[] = [];
+  for (const field of Object.values(ProductPriceField)) {
+    if (!(field in after)) continue;
+    const oldCents = toCents(before[field]);
+    const newCents = toCents(after[field]);
+    if (oldCents === newCents) continue;
+    rows.push({
+      productId,
+      field,
+      oldValue: oldCents === null ? null : oldCents / 100,
+      newValue: newCents === null ? null : newCents / 100,
+      userId: userId ?? null,
+    });
+  }
+  return rows;
+}
+
+// Precios presentes en un alta/edición, indexados por campo de bitácora.
+function pickPrices(data: {
+  priceGastronomicos?: number;
+  priceMercados?: number;
+  costPrice?: number | null;
+}): PriceValues {
+  const values: PriceValues = {};
+  for (const field of Object.values(ProductPriceField)) {
+    const value = data[PRICE_COLUMNS[field]];
+    if (value !== undefined) values[field] = value;
+  }
+  return values;
+}
 
 export class ProductService {
   async getAll(
@@ -37,9 +93,10 @@ export class ProductService {
       available?: boolean;
       isPuntoFiesta?: boolean;
     },
-    pagination: PaginationOptions
+    pagination: PaginationOptions,
+    includeCost = false
   ) {
-    const result = await repo.findAllAdmin(filters, pagination);
+    const result = await repo.findAllAdmin(filters, pagination, includeCost);
     return buildPaginatedResponse(result, pagination);
   }
 
@@ -59,7 +116,10 @@ export class ProductService {
     // escrito directo, para que quede auditado como cualquier otro cambio.
     const { stock = 0, ...rest } = data;
     const productId = await sequelize.transaction(async (t) => {
-      const product = await repo.create({ ...rest, stock: 0 }, t);
+      // `price` (columna legada) queda como espejo del precio Gastronómicos.
+      const product = await repo.create({ ...rest, price: rest.priceGastronomicos, stock: 0 }, t);
+      const priceRows = diffPrices(product.id, {}, pickPrices(rest), userId);
+      if (priceRows.length) await priceChangeRepo.createMany(priceRows, t);
       if (stock > 0) {
         await stockService.applyMovements(
           [{ productId: product.id, quantity: stock }],
@@ -87,7 +147,19 @@ export class ProductService {
     // ajuste manual (si el valor no cambió, no se genera movimiento).
     const { stock, ...rest } = data;
     await sequelize.transaction(async (t) => {
-      await repo.update(id, rest, t);
+      const newPrices = pickPrices(rest);
+      if (Object.keys(newPrices).length) {
+        const current = await repo.findPricesForUpdate(id, t);
+        const before: PriceValues = {};
+        for (const field of Object.values(ProductPriceField)) {
+          before[field] = current?.[PRICE_COLUMNS[field]] ?? null;
+        }
+        const priceRows = diffPrices(id, before, newPrices, userId);
+        if (priceRows.length) await priceChangeRepo.createMany(priceRows, t);
+      }
+      const legacyPrice =
+        rest.priceGastronomicos !== undefined ? { price: rest.priceGastronomicos } : {};
+      await repo.update(id, { ...rest, ...legacyPrice }, t);
       if (stock !== undefined) {
         await stockService.setStock(
           id,
@@ -101,7 +173,13 @@ export class ProductService {
         );
       }
     });
-    return repo.findById(id);
+    return repo.findById(id, true);
+  }
+
+  async getPriceHistory(id: string) {
+    const product = await repo.findById(id);
+    if (!product) throw new NotFoundError('Product');
+    return priceChangeRepo.findByProduct(id);
   }
 
   async uploadImage(id: string, file: Express.Multer.File) {

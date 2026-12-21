@@ -8,7 +8,10 @@ interface ProductAttributes {
   productImage: string | null;
   brandId: string;
   categoryId: string;
-  price: number;
+  price: number; // legado: espejo de priceGastronomicos (ver ProductService)
+  priceGastronomicos: number;
+  priceMercados: number;
+  costPrice: number | null; // solo ADMIN, nunca se expone en endpoints públicos
   contentValue: number;
   contentUnit: ContentUnit;
   packQuantity: number;
@@ -24,7 +27,14 @@ interface ProductAttributes {
 interface ProductCreationAttributes
   extends Optional<
     ProductAttributes,
-    'id' | 'productImage' | 'stock' | 'pfStock' | 'available' | 'isFeatured' | 'isPuntoFiesta'
+    | 'id'
+    | 'productImage'
+    | 'stock'
+    | 'pfStock'
+    | 'available'
+    | 'isFeatured'
+    | 'isPuntoFiesta'
+    | 'costPrice'
   > {}
 
 export class Product
@@ -37,6 +47,9 @@ export class Product
   declare brandId: string;
   declare categoryId: string;
   declare price: number;
+  declare priceGastronomicos: number;
+  declare priceMercados: number;
+  declare costPrice: number | null;
   declare contentValue: number;
   declare contentUnit: ContentUnit;
   declare packQuantity: number;
@@ -75,6 +88,22 @@ Product.init(
     price: {
       type: DataTypes.DECIMAL(10, 2),
       allowNull: false,
+    },
+    // Precios por lista. Nullable en la base solo para que sync({ alter }) pueda
+    // agregar la columna a filas existentes; al arrancar se completan con el
+    // precio viejo (ProductRepository.backfillPriceLists) y la validación de la
+    // API no permite dejarlos vacíos.
+    priceGastronomicos: {
+      type: DataTypes.DECIMAL(10, 2),
+      allowNull: true,
+    },
+    priceMercados: {
+      type: DataTypes.DECIMAL(10, 2),
+      allowNull: true,
+    },
+    costPrice: {
+      type: DataTypes.DECIMAL(10, 2),
+      allowNull: true,
     },
     contentValue: {
       type: DataTypes.DECIMAL(10, 2),
