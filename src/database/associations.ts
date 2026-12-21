@@ -15,6 +15,8 @@ import { PFProduct } from '../models/pfProduct.model';
 import { PFCustomer } from '../models/pfCustomer.model';
 import { StockMovement } from '../models/stockMovement.model';
 import { ProductPriceChange } from '../models/productPriceChange.model';
+import { SalesOrder } from '../models/salesOrder.model';
+import { SalesOrderItem } from '../models/salesOrderItem.model';
 
 export function registerAssociations(): void {
   // Brand → Product
@@ -99,4 +101,21 @@ export function registerAssociations(): void {
     constraints: false,
   });
   ProductPriceChange.belongsTo(User, { foreignKey: 'userId', as: 'user', constraints: false });
+
+  // SalesOrder (pedido de venta) → renglones / cliente / vendedor / usuarios.
+  // constraints: false en las referencias a maestros (mismo criterio histórico:
+  // el pedido no debe impedir dar de baja un producto o un usuario).
+  SalesOrder.hasMany(SalesOrderItem, { foreignKey: 'orderId', as: 'items' });
+  SalesOrderItem.belongsTo(SalesOrder, { foreignKey: 'orderId', as: 'order' });
+  SalesOrderItem.belongsTo(Product, { foreignKey: 'productId', as: 'product', constraints: false });
+  SalesOrder.belongsTo(Customer, { foreignKey: 'customerId', as: 'customer', constraints: false });
+  Customer.hasMany(SalesOrder, { foreignKey: 'customerId', as: 'salesOrders', constraints: false });
+  SalesOrder.belongsTo(User, { foreignKey: 'sellerId', as: 'seller', constraints: false });
+  SalesOrder.belongsTo(User, { foreignKey: 'createdById', as: 'createdBy', constraints: false });
+  SalesOrder.belongsTo(User, { foreignKey: 'updatedById', as: 'updatedBy', constraints: false });
+  SalesOrder.belongsTo(User, {
+    foreignKey: 'cancelledById',
+    as: 'cancelledBy',
+    constraints: false,
+  });
 }

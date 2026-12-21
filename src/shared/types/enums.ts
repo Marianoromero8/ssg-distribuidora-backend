@@ -71,6 +71,13 @@ export enum ProductPriceField {
 }
 
 // Función de una persona en la grilla semanal de zonas.
+// Pedido de venta de la distribuidora (vendedor u oficina).
+export enum SalesOrderStatus {
+  PENDING = 'PENDING', // cargado: se puede editar o cancelar
+  PRINTED = 'PRINTED', // impreso para armar: ya no se edita (feat/order-printing)
+  CANCELLED = 'CANCELLED', // cancelado antes de imprimir: el stock volvió
+}
+
 export enum ScheduleRole {
   SELLER = 'SELLER', // vendedor / preventa
   DRIVER = 'DRIVER', // repartidor / entrega

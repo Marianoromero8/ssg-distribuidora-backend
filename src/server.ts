@@ -8,6 +8,7 @@ import { PFCustomerRepository } from './repositories/pfCustomer.repository';
 import { PFMessageTemplateRepository } from './repositories/pfMessageTemplate.repository';
 import { ProductRepository } from './repositories/product.repository';
 import { UserRepository } from './repositories/user.repository';
+import { SalesOrderRepository } from './repositories/salesOrder.repository';
 import app from './app';
 
 async function bootstrap() {
@@ -23,6 +24,7 @@ async function bootstrap() {
   await new PFMessageTemplateRepository().seedDefaults();
   await new ProductRepository().backfillPriceLists();
   await new UserRepository().migrateEmployeeRole();
+  await new SalesOrderRepository().bootstrapOrderNumberSequence();
 
   whatsappService.initialize();
 
