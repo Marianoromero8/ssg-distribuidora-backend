@@ -3,7 +3,6 @@ import { BrandRepository } from '../repositories/brand.repository';
 import { CategoryRepository } from '../repositories/category.repository';
 import { CreateProductDto, UpdateProductDto } from '../types/product.types';
 import { NotFoundError } from '../shared/errors/NotFoundError';
-import { AppError } from '../shared/errors/AppError';
 import { PaginationOptions, buildPaginatedResponse } from '../shared/utils/pagination';
 import { uploadToCloudinary } from '../middlewares/upload';
 import { Product } from '../models/product.model';
@@ -59,13 +58,6 @@ function diffPrices(
 }
 
 // Precios presentes en un alta/edición, indexados por campo de bitácora.
-/** Un pesable necesita su peso promedio por pieza (para el total estimado del pedido). */
-function assertWeighable(isWeighable: boolean, avgWeightKg: number | string | null) {
-  if (isWeighable && !(Number(avgWeightKg) > 0)) {
-    throw new AppError('Un producto pesable necesita el peso promedio por pieza (kg)', 400);
-  }
-}
-
 function pickPrices(data: {
   priceGastronomicos?: number;
   priceMercados?: number;
@@ -115,7 +107,6 @@ export class ProductService {
   }
 
   async create(data: CreateProductDto, userId?: string) {
-    assertWeighable(data.isWeighable ?? false, data.avgWeightKg ?? null);
     const brand = await brandRepo.findById(data.brandId);
     if (!brand) throw new NotFoundError('Brand');
     const category = await categoryRepo.findById(data.categoryId);
@@ -152,10 +143,6 @@ export class ProductService {
       const category = await categoryRepo.findById(data.categoryId);
       if (!category) throw new NotFoundError('Category');
     }
-    assertWeighable(
-      data.isWeighable ?? product.isWeighable,
-      data.avgWeightKg !== undefined ? data.avgWeightKg : product.avgWeightKg
-    );
     // Un cambio de stock desde el formulario del producto se registra como
     // ajuste manual (si el valor no cambió, no se genera movimiento).
     const { stock, ...rest } = data;
