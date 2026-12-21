@@ -119,7 +119,8 @@ Each product has two hand-entered list prices, `priceGastronomicos` and `priceMe
 - `deliveryDate` (DATEONLY) defaults to tomorrow in Argentina time, Sunday → Monday (`shared/utils/argentinaDate.ts`). Only ADMIN can set/change it (today or later, never Sunday).
 - Status: PENDING (editable/cancelable) → PRINTED (set by order printing, then 409 on edit/cancel) / CANCELLED. Edits and cancels lock the order row.
 - SELLER: only his customers' and his own orders (others 404), orders always in his name, can't move the date. ADMIN: any seller (`canSell`), default = customer's habitual seller, or himself if none.
-- `orderNumber` from a Postgres sequence (`SalesOrderRepository.bootstrapOrderNumberSequence()` at boot). `GET /meta` (today + default delivery date), `GET /summary` (count/total per seller, for tabs).
+- `orderNumber` from a Postgres sequence, assigned **explicitly** with `nextval()` in `SalesOrderService.create` (do not rely on the column DEFAULT: `sync({ alter })` drops it on every boot until `bootstrapOrderNumberSequence()` restores it). `GET /meta` (today + default delivery date), `GET /summary` (count/total per seller, for tabs).
+- **Pesables** (`products.isWeighable` + `avgWeightKg`, required when weighable): list price is **per kg**, orders ask for whole **pieces** (stock in pieces). Each line copies `isWeighable` and an `estimatedWeightKg` (avg × pieces); `lineTotal` uses the real `weightKg` once loaded, otherwise the estimate, and `sales_orders.weightPending` marks an estimated total. Changing the pieces of a weighed line re-estimates it and clears the weight. ADMIN: `GET /sales-orders/weighables?deliveryDate=` (pesables sheet of the day) and `PUT /sales-orders/weights` (load/clear weights; only PENDING orders; recalculates the lines and order totals under the order row lock).
 
 ## Validation
 

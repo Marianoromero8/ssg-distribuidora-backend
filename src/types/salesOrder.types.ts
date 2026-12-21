@@ -79,6 +79,34 @@ export const getSalesOrdersQuerySchema = z.object({
     .passthrough(),
 });
 
+// Peso real de un renglón pesable, en kg con hasta 3 decimales (gramos); null = borrarlo.
+const weightKg = z
+  .number()
+  .positive('El peso tiene que ser mayor a 0')
+  .max(1000)
+  .refine((n) => Math.abs(n * 1000 - Math.round(n * 1000)) < 1e-6, {
+    message: 'El peso admite hasta 3 decimales (gramos)',
+  })
+  .nullable();
+
+export const setWeightsSchema = z.object({
+  body: z
+    .object({
+      items: z
+        .array(z.object({ itemId: z.string().uuid(), weightKg }).strict())
+        .min(1)
+        .max(500)
+        .refine((list) => new Set(list.map((i) => i.itemId)).size === list.length, {
+          message: 'Hay renglones repetidos',
+        }),
+    })
+    .strict(),
+});
+
+export const weighablesQuerySchema = z.object({
+  query: z.object({ deliveryDate: isoDate }).passthrough(),
+});
+
 export type SalesOrderItemDto = z.infer<typeof item>;
 export type CreateSalesOrderDto = z.infer<typeof createSalesOrderSchema>['body'];
 export type UpdateSalesOrderDto = z.infer<typeof updateSalesOrderSchema>['body'];

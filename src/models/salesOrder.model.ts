@@ -18,6 +18,8 @@ interface SalesOrderAttributes {
   subtotal: number;
   discountTotal: number;
   total: number;
+  // true mientras algún renglón pesable no tenga su peso real: el total es estimado.
+  weightPending: boolean;
   notes: string | null;
   createdById: string;
   updatedById: string | null;
@@ -32,6 +34,7 @@ export type SalesOrderCreationAttributes = Optional<
   SalesOrderAttributes,
   | 'orderNumber'
   | 'status'
+  | 'weightPending'
   | 'notes'
   | 'updatedById'
   | 'cancelledAt'
@@ -53,6 +56,7 @@ export class SalesOrder
   declare subtotal: number;
   declare discountTotal: number;
   declare total: number;
+  declare weightPending: boolean;
   declare notes: string | null;
   declare createdById: string;
   declare updatedById: string | null;
@@ -83,6 +87,7 @@ SalesOrder.init(
     subtotal: { type: DataTypes.DECIMAL(14, 2), allowNull: false },
     discountTotal: { type: DataTypes.DECIMAL(14, 2), allowNull: false },
     total: { type: DataTypes.DECIMAL(14, 2), allowNull: false },
+    weightPending: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
     notes: { type: DataTypes.STRING(500), allowNull: true },
     createdById: { type: DataTypes.UUID, allowNull: false },
     updatedById: { type: DataTypes.UUID, allowNull: true },

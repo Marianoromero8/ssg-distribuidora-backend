@@ -48,6 +48,16 @@ export class SalesOrderController {
     res.json({ status: 'success', data: order });
   }
 
+  async getWeighables(req: Request, res: Response) {
+    const data = await service.getWeighables(req.query.deliveryDate as string);
+    res.json({ status: 'success', data });
+  }
+
+  async setWeights(req: Request, res: Response) {
+    const data = await service.setWeights(req.body.items, req.user!);
+    res.json({ status: 'success', data });
+  }
+
   async cancel(req: Request, res: Response) {
     const order = await service.cancel(req.params.id, req.body.reason, req.user!);
     res.json({ status: 'success', data: order });

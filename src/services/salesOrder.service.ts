@@ -38,18 +38,54 @@ const isSellerActor = (actor: Actor) => actor.role === Role.SELLER;
 // --- dinero en centavos (enteros) para no arrastrar errores de coma flotante ---
 const toCents = (value: number | string) => Math.round(Number(value) * 100);
 const fromCents = (cents: number) => cents / 100;
+// Pesos en gramos enteros (los kg admiten hasta 3 decimales).
+const toGrams = (kg: number | string) => Math.round(Number(kg) * 1000);
 
 interface LineAmounts {
   grossCents: number;
   lineCents: number;
+  /** Pesable todavía sin peso real: el importe es estimado. */
+  pending: boolean;
 }
 
-/** Bruto y neto de un renglón. El % se lleva en centésimas para operar en enteros. */
-function lineAmounts(unitPrice: number | string, quantity: number, discountPercent: number) {
-  const grossCents = toCents(unitPrice) * quantity;
+/**
+ * Bruto y neto de un renglón. El % se lleva en centésimas para operar en
+ * enteros. En un pesable (`grams` != null) el precio es por kg: precio × gramos / 1000.
+ */
+function lineAmounts(
+  unitPrice: number | string,
+  quantity: number,
+  discountPercent: number,
+  grams: number | null = null
+) {
+  const grossCents =
+    grams === null
+      ? toCents(unitPrice) * quantity
+      : Math.round((toCents(unitPrice) * grams) / 1000);
   const discountBasis = Math.round(discountPercent * 100); // 12.5 % → 1250
   const lineCents = grossCents - Math.round((grossCents * discountBasis) / 10_000);
-  return { grossCents, lineCents } as LineAmounts;
+  return { grossCents, lineCents };
+}
+
+interface PricedLine {
+  unitPrice: number | string;
+  quantity: number;
+  discountPercent: number | string;
+  isWeighable: boolean;
+  estimatedWeightKg: number | string | null;
+  weightKg: number | string | null;
+}
+
+/** Importe de un renglón: los pesables usan el peso real si ya se pesó, si no el estimado. */
+function itemAmounts(item: PricedLine): LineAmounts {
+  const pending = item.isWeighable && item.weightKg === null;
+  const grams = item.isWeighable
+    ? toGrams((pending ? item.estimatedWeightKg : item.weightKg) ?? 0)
+    : null;
+  return {
+    ...lineAmounts(item.unitPrice, item.quantity, Number(item.discountPercent), grams),
+    pending,
+  };
 }
 
 function totals(lines: LineAmounts[]) {
@@ -59,7 +95,21 @@ function totals(lines: LineAmounts[]) {
     subtotal: fromCents(subtotal),
     discountTotal: fromCents(subtotal - total),
     total: fromCents(total),
+    weightPending: lines.some((l) => l.pending),
   };
+}
+
+/** Peso estimado de un renglón pesable nuevo: promedio por pieza × piezas, en kg. */
+function estimatedWeightKg(product: Product, quantity: number): number | null {
+  if (!product.isWeighable) return null;
+  const avg = Number(product.avgWeightKg);
+  if (!(avg > 0)) {
+    throw new AppError(
+      `"${product.productName}" es pesable pero no tiene cargado el peso promedio por pieza`,
+      400
+    );
+  }
+  return (toGrams(avg) * quantity) / 1000;
 }
 
 /** Precio de la lista del cliente; un producto sin precio cargado no se puede vender. */
@@ -153,12 +203,21 @@ export class SalesOrderService {
           const product = products.get(i.productId)!;
           const unitPrice = listPrice(product, customer.priceList);
           const discountPercent = i.discountPercent ?? 0;
+          const estimated = estimatedWeightKg(product, i.quantity);
           return {
             dto: i,
             product,
             unitPrice,
             discountPercent,
-            amounts: lineAmounts(unitPrice, i.quantity, discountPercent),
+            estimated,
+            amounts: itemAmounts({
+              unitPrice,
+              quantity: i.quantity,
+              discountPercent,
+              isWeighable: product.isWeighable,
+              estimatedWeightKg: estimated,
+              weightKg: null,
+            }),
           };
         });
 
@@ -199,6 +258,8 @@ export class SalesOrderService {
             unitPrice: r.unitPrice,
             discountPercent: r.discountPercent,
             lineTotal: fromCents(r.amounts.lineCents),
+            isWeighable: r.product.isWeighable,
+            estimatedWeightKg: r.estimated,
           })),
           t
         );
@@ -323,22 +384,57 @@ export class SalesOrderService {
       const discountPercent = i.discountPercent ?? 0;
       const existing = currentByProduct.get(i.productId);
       if (existing) {
-        const a = lineAmounts(existing.unitPrice, i.quantity, discountPercent);
+        const qtyChanged = existing.quantity !== i.quantity;
+        // Pesable con otra cantidad de piezas: se re-estima con el mismo
+        // promedio por pieza y hay que volver a pesarlo.
+        const weightReset =
+          existing.isWeighable && qtyChanged
+            ? {
+                estimatedWeightKg:
+                  (Math.round(toGrams(existing.estimatedWeightKg ?? 0) / existing.quantity) *
+                    i.quantity) /
+                  1000,
+                weightKg: null,
+                weighedAt: null,
+                weighedById: null,
+              }
+            : {};
+        const a = itemAmounts({
+          unitPrice: existing.unitPrice,
+          quantity: i.quantity,
+          discountPercent,
+          isWeighable: existing.isWeighable,
+          estimatedWeightKg: existing.estimatedWeightKg,
+          weightKg: existing.weightKg,
+          ...weightReset,
+        });
         amounts.push(a);
         const changed =
-          existing.quantity !== i.quantity ||
-          toCents(existing.discountPercent) !== toCents(discountPercent);
+          qtyChanged || toCents(existing.discountPercent) !== toCents(discountPercent);
         if (changed) {
           await repo.updateItem(
             existing.id,
-            { quantity: i.quantity, discountPercent, lineTotal: fromCents(a.lineCents) },
+            {
+              quantity: i.quantity,
+              discountPercent,
+              lineTotal: fromCents(a.lineCents),
+              ...weightReset,
+            },
             t
           );
         }
       } else {
         const product = products.get(i.productId)!;
         const unitPrice = listPrice(product, order.priceList);
-        const a = lineAmounts(unitPrice, i.quantity, discountPercent);
+        const estimated = estimatedWeightKg(product, i.quantity);
+        const a = itemAmounts({
+          unitPrice,
+          quantity: i.quantity,
+          discountPercent,
+          isWeighable: product.isWeighable,
+          estimatedWeightKg: estimated,
+          weightKg: null,
+        });
         amounts.push(a);
         toCreate.push({
           orderId: order.id,
@@ -348,6 +444,8 @@ export class SalesOrderService {
           unitPrice,
           discountPercent,
           lineTotal: fromCents(a.lineCents),
+          isWeighable: product.isWeighable,
+          estimatedWeightKg: estimated,
         });
       }
     }
@@ -357,6 +455,98 @@ export class SalesOrderService {
     );
     if (toCreate.length > 0) await repo.createItems(toCreate, t);
     return totals(amounts);
+  }
+
+  /** Renglones pesables de un día de reparto (planilla de pesables / carga de pesos). */
+  async getWeighables(deliveryDate: string) {
+    const lines = await repo.findWeighableLines(deliveryDate);
+    return lines.map((l) => {
+      const order = (l as unknown as { order: SalesOrder & { customer: unknown; seller: unknown } })
+        .order;
+      return {
+        itemId: l.id,
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        orderStatus: order.status,
+        customer: order.customer,
+        seller: order.seller,
+        productId: l.productId,
+        productName: l.productName,
+        quantity: l.quantity,
+        unitPrice: l.unitPrice,
+        discountPercent: l.discountPercent,
+        estimatedWeightKg: l.estimatedWeightKg,
+        weightKg: l.weightKg,
+        lineTotal: l.lineTotal,
+        weighedAt: l.weighedAt,
+        weighedBy: (l as unknown as { weighedBy: unknown }).weighedBy ?? null,
+      };
+    });
+  }
+
+  /**
+   * Carga (o borra, con null) el peso real de renglones pesables y recalcula
+   * esos renglones y el total de sus pedidos. Solo pedidos pendientes: una vez
+   * impreso, la boleta ya salió con ese peso.
+   */
+  async setWeights(entries: { itemId: string; weightKg: number | null }[], actor: Actor) {
+    const ids = entries.map((e) => e.itemId);
+    const orderNumbers = await withTransactionRetry(() =>
+      sequelize.transaction(async (t) => {
+        // Primero se lockean los pedidos (en orden), después se releen los renglones.
+        const found = await repo.findItemsByIds(ids, t);
+        const orders = await repo.lockOrders([...new Set(found.map((i) => i.orderId))], t);
+        const items = await repo.findItemsByIds(ids, t);
+        const byId = new Map(items.map((i) => [i.id, i]));
+        const missing = ids.filter((id) => !byId.has(id));
+        if (missing.length > 0) throw new NotFoundError(`Renglón ${missing.join(', ')}`);
+        const notWeighable = items.filter((i) => !i.isWeighable);
+        if (notWeighable.length > 0) {
+          throw new AppError(
+            `No es pesable: ${notWeighable.map((i) => i.productName).join(', ')}`,
+            400
+          );
+        }
+        for (const o of orders) {
+          if (o.status !== SalesOrderStatus.PENDING) {
+            const why =
+              o.status === SalesOrderStatus.CANCELLED ? 'está cancelado' : 'ya se imprimió';
+            throw new AppError(
+              `El pedido #${o.orderNumber} ${why}: no se pueden cambiar sus pesos`,
+              409
+            );
+          }
+        }
+
+        const now = new Date();
+        for (const e of entries) {
+          await repo.updateItem(
+            e.itemId,
+            {
+              weightKg: e.weightKg,
+              weighedAt: e.weightKg === null ? null : now,
+              weighedById: e.weightKg === null ? null : actor.id,
+            },
+            t
+          );
+        }
+        for (const o of orders) {
+          const all = await repo.findItems(o.id, t);
+          const amounts = all.map((item) => {
+            const a = itemAmounts(item);
+            return { item, a };
+          });
+          for (const { item, a } of amounts) {
+            if (toCents(item.lineTotal) !== a.lineCents) {
+              await repo.updateItem(item.id, { lineTotal: fromCents(a.lineCents) }, t);
+            }
+          }
+          await repo.update(o.id, { ...totals(amounts.map((x) => x.a)), updatedById: actor.id }, t);
+        }
+        return orders.map((o) => o.orderNumber);
+      })
+    );
+    return { updatedOrders: orderNumbers.sort((a, b) => a - b) };
   }
 
   /** Lockea el pedido y verifica que el actor lo pueda tocar y que siga editable. */
