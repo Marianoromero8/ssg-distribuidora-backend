@@ -66,8 +66,10 @@ export class SalesOrder
 SalesOrder.init(
   {
     id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-    // Nullable solo para que sync({ alter }) pueda crear la columna; el default
-    // nextval() y el NOT NULL los pone SalesOrderRepository.bootstrapOrderNumberSequence().
+    // Nullable solo para que sync({ alter }) pueda crear la columna. El número
+    // lo asigna SalesOrderService con nextval() explícito (el DEFAULT y el NOT
+    // NULL que pone bootstrapOrderNumberSequence() son solo una red de seguridad:
+    // sync los quita en cada arranque).
     orderNumber: { type: DataTypes.INTEGER, allowNull: true },
     customerId: { type: DataTypes.UUID, allowNull: false },
     sellerId: { type: DataTypes.UUID, allowNull: false },
