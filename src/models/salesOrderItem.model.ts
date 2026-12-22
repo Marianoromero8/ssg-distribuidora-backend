@@ -8,6 +8,8 @@ interface SalesOrderItemAttributes {
   // Copia del nombre al momento del pedido (el pedido no cambia si después se
   // renombra el producto).
   productName: string;
+  // Copia del código del producto al cargar el renglón (como el nombre).
+  productCode: string | null;
   quantity: number;
   // Precio de lista del cliente al cargar el producto: queda congelado aunque
   // el precio cambie después.
@@ -30,7 +32,7 @@ interface SalesOrderItemAttributes {
 
 export type SalesOrderItemCreationAttributes = Optional<
   SalesOrderItemAttributes,
-  'id' | 'isWeighable' | 'weightKg' | 'weighedAt' | 'weighedById'
+  'id' | 'productCode' | 'isWeighable' | 'weightKg' | 'weighedAt' | 'weighedById'
 >;
 
 export class SalesOrderItem
@@ -41,6 +43,7 @@ export class SalesOrderItem
   declare orderId: string;
   declare productId: string;
   declare productName: string;
+  declare productCode: string | null;
   declare quantity: number;
   declare unitPrice: number;
   declare discountPercent: number;
@@ -59,6 +62,7 @@ SalesOrderItem.init(
     orderId: { type: DataTypes.UUID, allowNull: false },
     productId: { type: DataTypes.UUID, allowNull: false },
     productName: { type: DataTypes.STRING(255), allowNull: false },
+    productCode: { type: DataTypes.STRING(4), allowNull: true },
     quantity: { type: DataTypes.INTEGER, allowNull: false },
     unitPrice: { type: DataTypes.DECIMAL(12, 2), allowNull: false },
     discountPercent: { type: DataTypes.DECIMAL(5, 2), allowNull: false, defaultValue: 0 },

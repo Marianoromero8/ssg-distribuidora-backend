@@ -1,8 +1,12 @@
 import { z } from 'zod';
 import { ContentUnit } from '../shared/types/enums';
 
+// Código interno: exactamente 4 dígitos (0001…9999).
+const code = z.string().regex(/^\d{4}$/, 'El código es de 4 dígitos (ej: 0042)');
+
 export const createProductSchema = z.object({
   body: z.object({
+    code: code.optional(), // sin código = el siguiente libre
     productName: z.string().min(1).max(200),
     productImage: z.string().url().optional().nullable(),
     brandId: z.string().uuid(),
@@ -23,6 +27,7 @@ export const createProductSchema = z.object({
 export const updateProductSchema = z.object({
   params: z.object({ id: z.string().uuid() }),
   body: z.object({
+    code: code.optional(),
     productName: z.string().min(1).max(200).optional(),
     productImage: z.string().url().optional().nullable(),
     brandId: z.string().uuid().optional(),
