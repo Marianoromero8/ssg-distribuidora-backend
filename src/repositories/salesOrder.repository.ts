@@ -164,6 +164,7 @@ export class SalesOrderRepository {
       where: { id: ids },
       attributes: [
         'id',
+        'code',
         'productName',
         'priceGastronomicos',
         'priceMercados',

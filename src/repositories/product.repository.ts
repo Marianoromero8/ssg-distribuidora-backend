@@ -1,10 +1,11 @@
-import { FindAttributeOptions, Transaction, WhereOptions } from 'sequelize';
+import { FindAttributeOptions, Op, Transaction, WhereOptions } from 'sequelize';
 import { sequelize } from '../config/database';
 import { Product } from '../models/product.model';
 import { Brand } from '../models/brand.model';
 import { Category } from '../models/category.model';
 import { CreateProductDto, UpdateProductDto } from '../types/product.types';
 import { PaginationOptions } from '../shared/utils/pagination';
+import { AppError } from '../shared/errors/AppError';
 
 interface FilterOptions {
   categoryId?: string;
@@ -80,6 +81,61 @@ export class ProductRepository {
 
   update(id: string, data: UpdateProductDto & { price?: number }, t?: Transaction) {
     return Product.update(data, { where: { id }, transaction: t });
+  }
+
+  /**
+   * Serializa la asignación de códigos (alta, cambio de código, backfill) hasta
+   * el fin de la transacción: dos altas a la vez no toman el mismo número.
+   */
+  async lockCodes(t: Transaction) {
+    await sequelize.query(`SELECT pg_advisory_xact_lock(hashtext('products.code'))`, {
+      transaction: t,
+    });
+  }
+
+  findByCode(code: string, t: Transaction, excludeId?: string) {
+    const where: WhereOptions = { code };
+    if (excludeId) where.id = { [Op.ne]: excludeId };
+    return Product.findOne({ where, attributes: ['id', 'productName'], transaction: t });
+  }
+
+  /** Siguiente código libre: el más alto + 1, con 4 dígitos. Llamar con lockCodes tomado. */
+  async nextCode(t: Transaction): Promise<string> {
+    const [rows] = await sequelize.query(
+      `SELECT COALESCE(MAX(code::int), 0) + 1 AS next FROM products WHERE code ~ '^[0-9]{4}$'`,
+      { transaction: t }
+    );
+    const next = Number((rows as { next: number | string }[])[0].next);
+    if (next > 9999) throw new AppError('No quedan códigos de producto libres (máximo 9999)', 409);
+    return String(next).padStart(4, '0');
+  }
+
+  /**
+   * Migración idempotente al arrancar: a cada producto sin código le asigna el
+   * siguiente libre, en orden de alta. Después completa el código en los
+   * renglones de pedidos de venta que se cargaron antes de que existiera.
+   */
+  async backfillCodes() {
+    const count = await sequelize.transaction(async (t) => {
+      await this.lockCodes(t);
+      const [missing] = (await sequelize.query(
+        `SELECT id FROM products WHERE code IS NULL ORDER BY created_at, id`,
+        { transaction: t }
+      )) as [{ id: string }[], unknown];
+      for (const p of missing) {
+        await Product.update(
+          { code: await this.nextCode(t) },
+          { where: { id: p.id }, transaction: t }
+        );
+      }
+      return missing.length;
+    });
+    if (count > 0) console.log(`Product codes assigned to ${count} products.`);
+    await sequelize.query(
+      `UPDATE sales_order_items i SET product_code = p.code
+         FROM products p
+        WHERE i.product_id = p.id AND i.product_code IS NULL;`
+    );
   }
 
   // Migración idempotente al arrancar: los productos previos a las listas de

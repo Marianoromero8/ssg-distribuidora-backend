@@ -4,6 +4,8 @@ import { ContentUnit } from '../shared/types/enums';
 
 interface ProductAttributes {
   id: string;
+  // Código interno de 4 dígitos (0001…): automático al crear, editable, único.
+  code: string;
   productName: string;
   productImage: string | null;
   brandId: string;
@@ -30,6 +32,7 @@ interface ProductAttributes {
 interface ProductCreationAttributes extends Optional<
   ProductAttributes,
   | 'id'
+  | 'code'
   | 'productImage'
   | 'stock'
   | 'pfStock'
@@ -62,6 +65,7 @@ export class Product
   declare isFeatured: boolean;
   declare isPuntoFiesta: boolean;
   declare isWeighable: boolean;
+  declare code: string;
   declare createdAt: Date;
   declare updatedAt: Date;
 }
@@ -151,10 +155,17 @@ Product.init(
       allowNull: false,
       defaultValue: false,
     },
+    // Nullable en la base solo para que sync({ alter }) pueda agregarla:
+    // backfillCodes() le asigna uno a cada producto al arrancar.
+    code: {
+      type: DataTypes.STRING(4),
+      allowNull: true,
+    },
   },
   {
     sequelize,
     tableName: 'products',
     modelName: 'Product',
+    indexes: [{ unique: true, fields: ['code'], name: 'products_code_unique' }],
   }
 );

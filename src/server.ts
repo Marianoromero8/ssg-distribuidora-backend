@@ -23,6 +23,7 @@ async function bootstrap() {
   await new PFCustomerRepository().backfillCustomersFromOrders();
   await new PFMessageTemplateRepository().seedDefaults();
   await new ProductRepository().backfillPriceLists();
+  await new ProductRepository().backfillCodes();
   await new UserRepository().migrateEmployeeRole();
   await new SalesOrderRepository().bootstrapOrderNumberSequence();
 

@@ -102,6 +102,10 @@ All entities use UUID primary keys and soft-delete via `isActive` boolean.
 
 Punto Fiesta still uses its own `pf_products.stock` (legacy, separate locking in `pfOrder.repository.ts`) until it is linked to `products`.
 
+## Product codes
+
+`products.code`: 4 digits (`0001`…`9999`), unique (`products_code_unique`). Auto-assigned on create as the highest code + 1 unless one is sent; editable (409 if another product has it, naming that product). All code assignment runs under a Postgres advisory transaction lock (`ProductRepository.lockCodes`), so concurrent creates/edits never collide. `backfillCodes()` at boot gives a code to every product without one (creation order) and fills `sales_order_items.productCode`, which keeps a **copy** of the code taken when the line was loaded (like `productName`), so printed boletas show the code the order had. The column is nullable in the DB only so `sync({ alter })` can add it.
+
 ## Prices
 
 Each product has two hand-entered list prices, `priceGastronomicos` and `priceMercados` (a customer's `priceList` picks one), plus an optional `costPrice`:

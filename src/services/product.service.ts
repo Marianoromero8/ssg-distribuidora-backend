@@ -2,7 +2,9 @@ import { ProductRepository } from '../repositories/product.repository';
 import { BrandRepository } from '../repositories/brand.repository';
 import { CategoryRepository } from '../repositories/category.repository';
 import { CreateProductDto, UpdateProductDto } from '../types/product.types';
+import { Transaction } from 'sequelize';
 import { NotFoundError } from '../shared/errors/NotFoundError';
+import { AppError } from '../shared/errors/AppError';
 import { PaginationOptions, buildPaginatedResponse } from '../shared/utils/pagination';
 import { uploadToCloudinary } from '../middlewares/upload';
 import { Product } from '../models/product.model';
@@ -106,6 +108,16 @@ export class ProductService {
     return product;
   }
 
+  /** Código pedido (validando que no esté en uso) o el siguiente libre. Con lockCodes tomado. */
+  private async resolveCode(code: string | undefined, t: Transaction, excludeId?: string) {
+    if (code === undefined) return repo.nextCode(t);
+    const taken = await repo.findByCode(code, t, excludeId);
+    if (taken) {
+      throw new AppError(`El código ${code} ya lo tiene "${taken.productName}"`, 409);
+    }
+    return code;
+  }
+
   async create(data: CreateProductDto, userId?: string) {
     const brand = await brandRepo.findById(data.brandId);
     if (!brand) throw new NotFoundError('Brand');
@@ -116,8 +128,13 @@ export class ProductService {
     // escrito directo, para que quede auditado como cualquier otro cambio.
     const { stock = 0, ...rest } = data;
     const productId = await sequelize.transaction(async (t) => {
+      await repo.lockCodes(t);
+      const code = await this.resolveCode(rest.code, t);
       // `price` (columna legada) queda como espejo del precio Gastronómicos.
-      const product = await repo.create({ ...rest, price: rest.priceGastronomicos, stock: 0 }, t);
+      const product = await repo.create(
+        { ...rest, code, price: rest.priceGastronomicos, stock: 0 },
+        t
+      );
       const priceRows = diffPrices(product.id, {}, pickPrices(rest), userId);
       if (priceRows.length) await priceChangeRepo.createMany(priceRows, t);
       if (stock > 0) {
@@ -147,6 +164,10 @@ export class ProductService {
     // ajuste manual (si el valor no cambió, no se genera movimiento).
     const { stock, ...rest } = data;
     await sequelize.transaction(async (t) => {
+      if (rest.code !== undefined) {
+        await repo.lockCodes(t);
+        await this.resolveCode(rest.code, t, id);
+      }
       const newPrices = pickPrices(rest);
       if (Object.keys(newPrices).length) {
         const current = await repo.findPricesForUpdate(id, t);
